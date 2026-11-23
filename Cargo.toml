@@ -13,10 +13,10 @@ name = "safelz4_rs"
 crate-type = ["cdylib"]
 
 [dependencies]
-pyo3 = { version = "0.27", features = ['abi3', 'abi3-py38'] }
+pyo3 = { version = "0.30.1" }
 twox-hash = { version = "1.6.3", default-features = false }
 memmap2 = "0.9"
-lz4_flex = { version = "=0.12", default-features = false, features = ["frame"]}
+lz4_flex = { version = "=0.14.2", default-features = false, features = ["frame"]}
 
 [profile.release]
 strip = true
