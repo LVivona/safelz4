@@ -53,10 +53,10 @@ Performance Characteristics:
 """
 
 from ._safelz4_rs import __version__
-import safelz4.block as block
-import safelz4.frame as frame
+import safelz4.flex.block as block
+import safelz4.flex.frame as frame
 import safelz4.error as error
-from safelz4.frame import (
+from .flex.frame import (
     BlockMode,
     BlockSize,
     FrameInfo,

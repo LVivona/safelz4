@@ -3,7 +3,9 @@ import io
 from typing import Union, Optional, Literal, IO, List
 from types import TracebackType
 from safelz4.error import LZ4Exception
-from safelz4._safelz4_rs import _frame
+from safelz4._safelz4_rs import _flex
+
+_frame = _flex._frame 
 
 try:
     from typing import Self

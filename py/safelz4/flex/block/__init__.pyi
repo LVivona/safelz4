@@ -33,6 +33,13 @@ def compress_into(input: bytes, output: bytearray) -> int:
     Compress all bytes of input into the output array
     assuming size its known.
 
+    .. warning::
+    This function mutates a ``bytearray`` via a raw pointer through.
+    Calling this **without holding the GIL**
+    risks a data race if any other Python thread resizes or reads
+    the buffer concurrently. Always ensure the GIL is held for the
+    lifetime of ``output``.
+
     Args:
         input (`bytes`):
             Fixed set of bytes to be compressed.
@@ -93,6 +100,13 @@ def decompress_into(input: bytes, output: bytearray) -> int:
     Decompress input bytes into the provided output buffer.
     The output buffer must be preallocated with enough space
     for the uncompressed data.
+
+    .. warning::
+    This function mutates a ``bytearray`` via a raw pointer through.
+    Calling this **without holding the GIL**
+    risks a data race if any other Python thread resizes or reads
+    the buffer concurrently. Always ensure the GIL is held for the
+    lifetime of ``output``.
 
     Args:
         input (`bytes`):

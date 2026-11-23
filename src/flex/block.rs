@@ -1,4 +1,4 @@
-use super::error::LZ4BlockError;
+use crate::error::LZ4BlockError;
 use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyBytes};
 use pyo3::Bound as PyBound;

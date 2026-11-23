@@ -1,4 +1,6 @@
-from safelz4._safelz4_rs import _block
+from safelz4._safelz4_rs import _flex
+
+_block = _flex._block
 
 __all__ = [
     "compress",
