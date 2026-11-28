@@ -1,9 +1,8 @@
 use std::{
     fs::File,
     hash::Hasher,
-    io::{BufWriter, Read, Write},
+    io::{self, BufReader, BufWriter, Cursor, Read, Write},
     path::PathBuf,
-    sync::Arc,
 };
 
 use twox_hash::XxHash32;
@@ -15,13 +14,16 @@ use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBytes};
 use pyo3::Bound as PyBound;
 
-use lz4_flex::frame::{BlockMode, BlockSize, FrameDecoder, FrameEncoder, FrameInfo};
+use lz4rip::frame::{BlockMode, BlockSize, FrameInfo};
 
-use crate::error::{
-    CompressionError, DecompressionError, HeaderError, LZ4BlockError, LZ4Exception, ReadError,
-};
+mod reader;
+mod writer;
+use reader::{decode_all, FrameReader};
+use writer::FrameWriter;
 
-const WINDOW_SIZE: usize = 65536;
+const LEGACY_BLOCK_SIZE: usize = 8 * 1024 * 1024;
+
+use crate::error::{CompressionError, DecompressionError, HeaderError, LZ4Exception};
 
 const FLG_RESERVED_MASK: u8 = 0b00000010;
 const FLG_VERSION_MASK: u8 = 0b11000000;
@@ -136,16 +138,22 @@ impl PyBlockSize {
     }
 }
 
-impl From<PyBlockSize> for BlockSize {
-    fn from(val: PyBlockSize) -> Self {
-        match val {
+impl TryFrom<PyBlockSize> for BlockSize {
+    type Error = io::Error;
+    fn try_from(val: PyBlockSize) -> io::Result<Self> {
+        Ok(match val {
             PyBlockSize::Auto => BlockSize::Auto,
             PyBlockSize::Max64KB => BlockSize::Max64KB,
             PyBlockSize::Max256KB => BlockSize::Max256KB,
             PyBlockSize::Max1MB => BlockSize::Max1MB,
             PyBlockSize::Max4MB => BlockSize::Max4MB,
-            PyBlockSize::Max8MB => BlockSize::Max8MB,
-        }
+            PyBlockSize::Max8MB => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "8 MiB blocks require a legacy frame",
+                ))
+            }
+        })
     }
 }
 
@@ -157,7 +165,6 @@ impl From<BlockSize> for PyBlockSize {
             BlockSize::Max256KB => PyBlockSize::Max256KB,
             BlockSize::Max1MB => PyBlockSize::Max1MB,
             BlockSize::Max4MB => PyBlockSize::Max4MB,
-            BlockSize::Max8MB => PyBlockSize::Max8MB,
         }
     }
 }
@@ -204,20 +211,30 @@ impl From<FrameInfo> for PyFrameInfo {
             None,
             Some(val.content_checksum),
             val.content_size,
-            Some(val.legacy_frame),
+            Some(false),
         )
     }
 }
 
-impl From<PyFrameInfo> for FrameInfo {
-    fn from(val: PyFrameInfo) -> Self {
-        FrameInfo::new()
+impl TryFrom<PyFrameInfo> for FrameInfo {
+    type Error = io::Error;
+    fn try_from(val: PyFrameInfo) -> io::Result<Self> {
+        Ok(FrameInfo::new()
             .block_checksums(val.block_checksums)
             .block_mode(val.block_mode.into())
-            .block_size(val.block_size.into())
+            .block_size(val.block_size.try_into()?)
             .content_checksum(val.content_checksum)
-            .content_size(val.content_size)
-            .legacy_frame(val.legacy_frame)
+            .content_size(val.content_size))
+    }
+}
+
+impl PyFrameInfo {
+    fn legacy() -> Self {
+        PyFrameInfo {
+            block_size: PyBlockSize::Max8MB,
+            legacy_frame: true,
+            ..Default::default()
+        }
     }
 }
 
@@ -323,11 +340,7 @@ impl PyFrameInfo {
 
         // check if legacy magic number.
         if magic_num == LZ4F_LEGACY_MAGIC_NUMBER {
-            return Ok(PyFrameInfo {
-                block_size: PyBlockSize::Max8MB,
-                legacy_frame: true,
-                ..Default::default()
-            });
+            return Ok(Self::legacy());
         }
 
         // if within reange of LZ4F next for bytes
@@ -391,7 +404,7 @@ impl PyFrameInfo {
         let mut content_size = None;
         if flg_byte & FLG_CONTENT_SIZE != 0 {
             let mut buffer = [0u8; 8];
-            input.read_exact(&mut buffer).unwrap();
+            input.read_exact(&mut buffer)?;
             content_size = Some(u64::from_le_bytes(buffer));
         }
 
@@ -483,6 +496,11 @@ impl PyFrameInfo {
         Ok(())
     }
 
+    #[getter]
+    fn get_legacy_frame(&self) -> bool {
+        self.legacy_frame
+    }
+
     #[setter(legacy_frame)]
     fn set_legacy_frame(&mut self, value: bool) -> PyResult<()> {
         self.legacy_frame = value;
@@ -516,20 +534,7 @@ impl PyFrameInfo {
 #[pyfunction]
 #[pyo3(signature = (input))]
 fn compress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyBytes>> {
-    let wtr = Vec::with_capacity(input.len());
-
-    let mut encoder = FrameEncoder::new(wtr);
-    encoder
-        .write(input)
-        .map_err(|_| PyIOError::new_err("Faild to write to buffer."))?;
-    encoder.flush()?;
-
-    Ok(PyBytes::new(
-        py,
-        &encoder.finish().map_err(|e| {
-            CompressionError::new_err(format!("Failed to finish LZ4 compression: {}", e))
-        })?,
-    ))
+    compress_with_info(py, input, None)
 }
 
 /// Compresses a buffer of bytes into a file using using the LZ4 frame format.
@@ -543,18 +548,7 @@ fn compress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyBytes
 #[pyfunction]
 #[pyo3(signature = (filename, input))]
 fn compress_into_file(filename: PathBuf, input: &[u8]) -> PyResult<()> {
-    let file = std::fs::File::create(&filename)
-        .map_err(|_| PyFileExistsError::new_err(format!("{filename:?} already exist.")))?;
-    let vec = std::io::BufWriter::new(file);
-    let mut encoder = FrameEncoder::new(vec);
-
-    // write bytes into compressed format.
-    encoder.write_all(input)?;
-
-    // flush out buffer.
-    encoder
-        .flush()
-        .map_err(|e| CompressionError::new_err(format!("Failed to finish LZ4 compression: {}", e)))
+    compress_into_file_with_info(filename, input, None)
 }
 
 /// Compresses a buffer of bytes into a file using using the LZ4 frame format,
@@ -577,17 +571,12 @@ fn compress_into_file_with_info(
     input: &[u8],
     info: Option<PyFrameInfo>,
 ) -> PyResult<()> {
-    let file = std::fs::File::create(&filename)
-        .map_err(|_| PyFileExistsError::new_err(format!("{filename:?} already exist.")))?;
-    let wtr = std::io::BufWriter::new(file);
-
-    let info_f: FrameInfo = info.unwrap_or_default().into();
-
-    let mut encoder = FrameEncoder::with_frame_info(info_f, wtr);
+    let mut encoder = FrameWriter::new(info.unwrap_or_default(), || {
+        File::create(&filename).map(BufWriter::new)
+    })?;
     encoder.write_all(input)?;
-    encoder
-        .flush()
-        .map_err(|e| CompressionError::new_err(format!("Failed to finish LZ4 compression: {}.", e)))
+    encoder.finish()?.flush()?;
+    Ok(())
 }
 
 /// Compresses a buffer of bytes into byte buffer using using the LZ4 frame format, with more control on Frame.
@@ -606,11 +595,9 @@ fn compress_with_info<'py>(
     input: &[u8],
     info: Option<PyFrameInfo>,
 ) -> PyResult<PyBound<'py, PyBytes>> {
-    let wtr = Vec::with_capacity(input.len());
-
-    let info_f: FrameInfo = info.unwrap_or_default().into();
-
-    let mut encoder = FrameEncoder::with_frame_info(info_f, wtr);
+    let mut encoder = FrameWriter::new(info.unwrap_or_default(), || {
+        Ok(Vec::with_capacity(input.len()))
+    })?;
     encoder.write_all(input).map_err(|e| {
         CompressionError::new_err(format!("Failed to LZ4 compression into buffer: {}.", e))
     })?;
@@ -633,9 +620,7 @@ fn compress_with_info<'py>(
 #[pyfunction]
 #[pyo3(signature = (input))]
 fn decompress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyBytes>> {
-    let mut decoder = FrameDecoder::new(input);
-    let mut buffer = Vec::new();
-    decoder.read_to_end(&mut buffer).map_err(|e| {
+    let buffer = decode_all(Cursor::new(input)).map_err(|e| {
         DecompressionError::new_err(format!("Decompression failed while reading: {} ", e))
     })?;
     Ok(PyBytes::new(py, &buffer))
@@ -662,11 +647,7 @@ fn decompress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyByt
 fn decompress_file(py: Python<'_>, filename: PathBuf) -> PyResult<PyBound<'_, PyBytes>> {
     let file = std::fs::File::open(&filename)
         .map_err(|_| PyFileExistsError::new_err(format!("{filename:?} already exist.")))?;
-    let rdr = std::io::BufReader::new(file);
-    let mut decoder = FrameDecoder::new(rdr);
-
-    let mut buffer = Vec::new();
-    decoder.read_to_end(&mut buffer).map_err(|e| {
+    let buffer = decode_all(BufReader::new(file)).map_err(|e| {
         DecompressionError::new_err(format!(
             "Decompression failed while reading {:?}: {}",
             filename, e
@@ -709,27 +690,6 @@ impl From<LZ4FileMode> for String {
     }
 }
 
-/// Enum on possible Block Repersentations
-enum BlockInfo {
-    Uncompressed(u32),
-    Compressed(u32),
-    Eof,
-}
-
-impl BlockInfo {
-    pub(crate) fn read(input: &[u8]) -> PyResult<Self> {
-        let array = [input[0], input[1], input[2], input[3]];
-        let size = u32::from_le_bytes(array);
-        if size == 0 {
-            Ok(BlockInfo::Eof)
-        } else if size & BLOCK_UNCOMPRESSED_SIZE_BIT != 0 {
-            Ok(BlockInfo::Uncompressed(size & !BLOCK_UNCOMPRESSED_SIZE_BIT))
-        } else {
-            Ok(BlockInfo::Compressed(size))
-        }
-    }
-}
-
 /// Read and parse an LZ4 frame file in memory using memory mapping.
 ///
 /// Args:
@@ -751,257 +711,9 @@ struct PyFrameDecoderReader {
     mode: LZ4FileMode,
     /// file header
     frame_info: PyFrameInfo,
-    /// from file header the offset of the blocks
     offset: usize,
-    // moving counter of the current block
     current_block: usize,
-    /// Current block the reader is at
-    content_len: u64,
-    /// The compressed bytes buffer, taken from the underlying reader.
-    src: Vec<u8>,
-    /// The decompressed bytes buffer. Bytes are decompressed from src to dst
-    /// before being passed back to the caller.
-    dst: Vec<u8>,
-    /// Index into dst and length: starting point of bytes previously output
-    /// that are still part of the decompressor window.
-    ext_dict_offset: usize,
-    ext_dict_len: usize,
-    /// Index into dst: starting point of bytes not yet read by caller.
-    dst_start: usize,
-    /// Index into dst: ending point of bytes not yet read by caller.
-    dst_end: usize,
-    content_hasher: XxHash32,
-    /// inner buffer memeory of compressed bytes
-    inner: Option<Arc<Mmap>>,
-}
-
-impl PyFrameDecoderReader {
-    /// Atomic reference to the memory map allowing for fast read only access  
-    pub(crate) fn inner(&self) -> PyResult<Arc<Mmap>> {
-        match &self.inner {
-            Some(arc) => Ok(Arc::clone(arc)), // Explicit Arc::clone
-            None => Err(ReadError::new_err("File is closed".to_string())),
-        }
-    }
-
-    /// fill full buffer from start to end dst (output buffer)
-    pub(crate) fn fill_buf(&mut self) -> PyResult<&[u8]> {
-        if self.dst_start == self.dst_end {
-            self.read_block()?;
-        }
-        Ok(&self.dst[self.dst_start..self.dst_end])
-    }
-
-    /// set the output buffer to dst_start
-    pub(crate) fn consume(&mut self, amt: usize) {
-        assert!(amt <= self.dst_end - self.dst_start);
-        self.dst_start += amt;
-    }
-
-    /// read the checksum u32.
-    #[inline]
-    pub(crate) fn read_checksum(input: &[u8], position: usize) -> PyResult<u32> {
-        if input.len() < position + 4 {
-            // Check if we have 4 bytes from position
-            return Err(ReadError::new_err(
-                "Not enough bytes to read checksum at position",
-            ));
-        }
-        let array = [
-            input[position],
-            input[position + 1],
-            input[position + 2],
-            input[position + 3],
-        ];
-        let checksum = u32::from_le_bytes(array);
-        Ok(checksum)
-    }
-
-    /// Read the block checksum.
-    #[inline]
-    pub(crate) fn check_block_checksum(data: &[u8], expected_checksum: u32) -> PyResult<()> {
-        let mut block_hasher = XxHash32::with_seed(0);
-        block_hasher.write(data);
-        let calc_checksum = block_hasher.finish() as u32;
-        if calc_checksum != expected_checksum {
-            return Err(LZ4BlockError::new_err(format!(
-                "The block checksum doesn't match. Expected {expected_checksum}"
-            )));
-        }
-        Ok(())
-    }
-
-    /// Read singular block, and decomrpess the  
-    pub(crate) fn read_block(&mut self) -> PyResult<usize> {
-        let frame_info = &self.frame_info;
-
-        // Adjust dst buffer offsets to decompress the next block
-        let max_block_size = frame_info.block_size.get_size()?;
-        if frame_info.block_mode == PyBlockMode::Linked {
-            // In linked mode we consume the output (bumping dst_start) but leave the
-            // beginning of dst to be used as a prefix in subsequent blocks.
-            // That is at least until we have at least `max_block_size + WINDOW_SIZE`
-            // bytes in dst, then we setup an ext_dict with the last WINDOW_SIZE bytes
-            // and the output goes to the beginning of dst again.
-            debug_assert_eq!(self.dst.capacity(), max_block_size * 2 + WINDOW_SIZE);
-            if self.dst_start + max_block_size > self.dst.capacity() {
-                // Output might not fit in the buffer.
-                // The ext_dict will become the last WINDOW_SIZE bytes
-                debug_assert!(self.dst_start >= max_block_size + WINDOW_SIZE);
-                self.ext_dict_offset = self.dst_start - WINDOW_SIZE;
-                self.ext_dict_len = WINDOW_SIZE;
-                // Output goes in the beginning of the buffer again.
-                self.dst_start = 0;
-                self.dst_end = 0;
-            } else if self.dst_start + self.ext_dict_len > WINDOW_SIZE {
-                // There's more than WINDOW_SIZE bytes of lookback adding the prefix and ext_dict.
-                // Since we have a limited buffer we must shrink ext_dict in favor of the prefix,
-                // so that we can fit up to max_block_size bytes between dst_start and ext_dict
-                // start.
-                let delta = self
-                    .ext_dict_len
-                    .min(self.dst_start + self.ext_dict_len - WINDOW_SIZE);
-                self.ext_dict_offset += delta;
-                self.ext_dict_len -= delta;
-                debug_assert!(self.dst_start + self.ext_dict_len >= WINDOW_SIZE)
-            }
-        } else {
-            debug_assert_eq!(self.ext_dict_len, 0);
-            debug_assert_eq!(self.dst.capacity(), max_block_size);
-            self.dst_start = 0;
-            self.dst_end = 0;
-        }
-
-        let buffer = &self.inner()?;
-        // Read and decompress block
-        let block_info = {
-            let block_buffer = buffer.get(self.offset..self.offset + 4);
-            if let Some(output) = block_buffer {
-                // increment blockinfo 4 bytes
-                self.offset += 4;
-                BlockInfo::read(output)?
-            } else {
-                return Ok(0);
-            }
-        };
-
-        match block_info {
-            BlockInfo::Uncompressed(len) => {
-                let len = len as usize;
-                if len > max_block_size {
-                    return Err(ReadError::new_err(
-                        "Read a block larger than specified in the Frame header.",
-                    ));
-                }
-                // TODO: Attempt to avoid initialization of read buffer when
-                // https://github.com/rust-lang/rust/issues/42788 stabilizes
-                let output =
-                    vec_resize_and_get_mut(&mut self.dst, self.dst_start, self.dst_start + len);
-
-                output.copy_from_slice(&buffer[self.offset..self.offset + len]);
-                self.offset += len;
-
-                if frame_info.block_checksums {
-                    let expected_checksum = Self::read_checksum(buffer, self.offset)?;
-                    Self::check_block_checksum(
-                        &self.dst[self.dst_start..self.dst_start + len],
-                        expected_checksum,
-                    )?;
-                }
-
-                self.dst_end += len;
-                self.content_len += len as u64;
-            }
-            BlockInfo::Compressed(len) => {
-                let len = len as usize;
-                if len > max_block_size {
-                    return Err(ReadError::new_err(
-                        "Read a block larger than specified in the Frame header.",
-                    ));
-                }
-                // TODO: Attempt to avoid initialization of read buffer when
-                // https://github.com/rust-lang/rust/issues/42788 stabilizes
-                let output = vec_resize_and_get_mut(&mut self.src, 0, len);
-
-                output.copy_from_slice(&buffer[self.offset..self.offset + len]);
-                self.offset += len;
-
-                if frame_info.block_checksums {
-                    let expected_checksum = Self::read_checksum(buffer, self.offset)?;
-                    Self::check_block_checksum(&self.src[..len], expected_checksum)?;
-                }
-
-                let with_dict_mode =
-                    frame_info.block_mode == PyBlockMode::Linked && self.ext_dict_len != 0;
-                let decomp_size = if with_dict_mode {
-                    debug_assert!(self.dst_start + max_block_size <= self.ext_dict_offset);
-                    let (head, tail) = self.dst.split_at_mut(self.ext_dict_offset);
-                    let ext_dict = &tail[..self.ext_dict_len];
-
-                    debug_assert!(head.len() - self.dst_start >= max_block_size);
-                    lz4_flex::block::decompress_into_with_dict(
-                        &self.src[..len],
-                        &mut head[..self.dst_start],
-                        ext_dict,
-                    )
-                } else {
-                    // Independent blocks OR linked blocks with only prefix data
-                    debug_assert!(self.dst.capacity() - self.dst_start >= max_block_size);
-                    self.dst.resize(self.dst_start + max_block_size, 0);
-                    lz4_flex::block::decompress_into(&self.src[..len], &mut self.dst)
-                }
-                .map_err(|e| DecompressionError::new_err(format!("{}", e)))?;
-
-                self.dst_end += decomp_size;
-                self.content_len += decomp_size as u64;
-            }
-
-            BlockInfo::Eof => {
-                if let Some(expected) = frame_info.content_size {
-                    if self.content_len != expected {
-                        return Err(ReadError::new_err(format!(
-                            "Content length differs. Expected {expected}, and got {}",
-                            self.content_len
-                        )));
-                    }
-                }
-                if frame_info.content_checksum {
-                    let expected_checksum = Self::read_checksum(buffer, self.offset)?;
-                    let calc_checksum = self.content_hasher.finish() as u32;
-                    if calc_checksum != expected_checksum {
-                        return Err(ReadError::new_err(format!("The block checksum doesn't match. Expected {expected_checksum}, actually got {calc_checksum}")));
-                    }
-                }
-                return Ok(0);
-            }
-        }
-
-        // Content checksum, if applicable
-        if frame_info.content_checksum {
-            self.content_hasher
-                .write(&self.dst[self.dst_start..self.dst_end]);
-        }
-        // increment current block read
-        self.current_block += 1;
-        Ok(self.dst_end - self.dst_start)
-    }
-
-    /// read bytes till the end.
-    pub(crate) fn read_to_end(&mut self, buf: &mut Vec<u8>) -> PyResult<usize> {
-        let mut written = 0;
-        loop {
-            match self.fill_buf() {
-                Ok([]) => return Ok(written),
-                Ok(b) => {
-                    buf.extend_from_slice(b);
-                    let len = b.len();
-                    self.consume(len);
-                    written += len;
-                }
-                Err(e) => return Err(e),
-            }
-        }
-    }
+    inner: Option<FrameReader<Cursor<Mmap>>>,
 }
 
 #[pymethods]
@@ -1009,67 +721,26 @@ impl PyFrameDecoderReader {
     #[new]
     #[pyo3(signature = (filename, mode = None))]
     pub fn new(filename: PathBuf, mode: Option<&str>) -> PyResult<Self> {
-        let mode: LZ4FileMode = match mode {
-            Some(value) => value.try_into()?,
-            None => LZ4FileMode::READ_BYTES(String::from("rb")),
-        };
-        let file = File::open(&filename).map_err(|e| {
-            PyIOError::new_err(format!("Failed to open file {:?}: {}", filename, e))
-        })?;
-
-        // inner read only memory map of the file
-        let inner = Arc::new(unsafe {
-            MmapOptions::new()
-                .map_copy_read_only(&file)
-                .map_err(|e| PyIOError::new_err(format!("Failed to mmap file: {}", e)))?
-        });
-
-        if inner.len() < MIN_FRAME_INFO_SIZE {
-            return Err(HeaderError::new_err("header is too small to be lz4."));
-        }
-
-        let offset = PyFrameInfo::read_header_size(&inner)?;
-
-        let frame_info = PyFrameInfo::read_header_info(&inner[..offset])?;
+        let mode = mode.unwrap_or("rb").try_into()?;
+        let file = File::open(&filename)?;
+        let data = unsafe { MmapOptions::new().map_copy_read_only(&file)? };
+        let offset = PyFrameInfo::read_header_size(&data)?;
+        let header = data
+            .get(..offset)
+            .ok_or_else(|| HeaderError::new_err("truncated frame header"))?;
+        let frame_info = PyFrameInfo::read_header_info(header)?;
         if frame_info.dict_id.is_some() {
-            // Unsupported right now so it must be None
             return Err(LZ4Exception::new_err(
                 "dict_id is currently not supported at this time.",
             ));
         }
-
-        let max_block_size = frame_info.block_size.get_size()?;
-        let dst_size = if frame_info.block_mode == PyBlockMode::Linked {
-            // In linked mode we consume the output (bumping dst_start) but leave the
-            // beginning of dst to be used as a prefix in subsequent blocks.
-            // That is at least until we have at least `max_block_size + WINDOW_SIZE`
-            // bytes in dst, then we setup an ext_dict with the last WINDOW_SIZE bytes
-            // and the output goes to the beginning of dst again.
-            // Since we always want to be able to write a full block (up to max_block_size)
-            // we need a buffer with at least `max_block_size * 2 + WINDOW_SIZE` bytes.
-            max_block_size * 2 + WINDOW_SIZE
-        } else {
-            max_block_size
-        };
-
-        let src = Vec::with_capacity(max_block_size);
-        let dst = Vec::with_capacity(dst_size);
-
         Ok(Self {
             name: filename,
             mode,
             frame_info,
             offset,
-            src,
-            dst,
             current_block: 0,
-            ext_dict_offset: 0,
-            ext_dict_len: 0,
-            dst_start: 0,
-            dst_end: 0,
-            content_hasher: XxHash32::with_seed(0),
-            content_len: 0,
-            inner: Some(inner),
+            inner: Some(FrameReader::new(Cursor::new(data))?),
         })
     }
 
@@ -1166,44 +837,41 @@ impl PyFrameDecoderReader {
         py: Python<'py>,
         size: Option<isize>,
     ) -> PyResult<Option<PyBound<'py, PyBytes>>> {
-        let closed = self.closed()?;
-        if closed {
-            return Err(PyValueError::new_err("I/O operation on closed file"));
-        }
-
+        let reader = self
+            .inner
+            .as_mut()
+            .ok_or_else(|| PyValueError::new_err("I/O operation on closed file"))?;
         let size = size.unwrap_or(-1);
-        if size == 0 {
-            Ok(Some(PyBytes::new(py, &[])))
-        } else if size == -1 {
-            let capacity = self.frame_info.block_size.get_size()?;
-            let mut buf = Vec::with_capacity(capacity);
-            let _ = self.read_to_end(&mut buf)?;
-            Ok(Some(PyBytes::new(py, &buf)))
-        } else if size > 0 {
-            let mut buf = vec![0u8; size as usize];
+        if size < -1 {
+            return Err(PyValueError::new_err(
+                "read length must be non-negative or -1",
+            ));
+        }
+        let mut buf = Vec::new();
+        if size != 0 {
+            let limit = if size == -1 {
+                usize::MAX
+            } else {
+                size as usize
+            };
             loop {
-                // Fill read buffer if there's uncompressed data left
-                if self.dst_start < self.dst_end {
-                    let read_len = std::cmp::min(self.dst_end - self.dst_start, buf.len());
-                    let dst_read_end = self.dst_start + read_len;
-                    buf[..read_len].copy_from_slice(&self.dst[self.dst_start..dst_read_end]);
-
-                    self.dst_start = dst_read_end;
-
-                    return Ok(Some(PyBytes::new(py, &buf[..read_len])));
-                }
-                if self.read_block()? == 0 {
-                    return Ok(None);
+                let n = reader
+                    .copy_chunk(&mut buf, limit)
+                    .map_err(|e| DecompressionError::new_err(e.to_string()))?;
+                if size != -1 || n == 0 {
+                    break;
                 }
             }
-        } else {
-            Err(PyValueError::new_err(
-                "read length must be non-negative or -1",
-            ))
+            self.offset = reader.position()? as usize;
+            self.current_block = reader.blocks_read;
+            if size > 0 && buf.is_empty() {
+                return Ok(None);
+            }
         }
+        Ok(Some(PyBytes::new(py, &buf)))
     }
 
-    /// drop the Arc<Mmap>
+    /// Release the memory map.
     fn close(&mut self) {
         self.inner = None
     }
@@ -1231,14 +899,6 @@ impl PyFrameDecoderReader {
     }
 }
 
-#[inline]
-fn vec_resize_and_get_mut(v: &mut Vec<u8>, start: usize, end: usize) -> &mut [u8] {
-    if end > v.len() {
-        v.resize(end, 0)
-    }
-    &mut v[start..end]
-}
-
 #[pyclass]
 #[pyo3(name = "FrameEncoderWriter")]
 struct PyFrameEncoderWriter {
@@ -1249,11 +909,11 @@ struct PyFrameEncoderWriter {
     /// writer offset counter.
     offset: usize,
     /// underlying Frame Encoder over file buffer writer.
-    inner: Option<FrameEncoder<BufWriter<File>>>,
+    inner: Option<FrameWriter<BufWriter<File>>>,
 }
 
 impl PyFrameEncoderWriter {
-    pub(crate) fn inner(&mut self) -> PyResult<&mut FrameEncoder<BufWriter<File>>> {
+    pub(crate) fn inner(&mut self) -> PyResult<&mut FrameWriter<BufWriter<File>>> {
         let inner = self
             .inner
             .as_mut()
@@ -1278,13 +938,7 @@ impl PyFrameEncoderWriter {
         content_size: Option<u64>,
         legacy_frame: Option<bool>,
     ) -> PyResult<Self> {
-        let file = File::create(&filename).map_err(|e| {
-            PyIOError::new_err(format!("Failed to create file {:?}: {}", filename, e))
-        })?;
-
-        let wtr = BufWriter::new(file);
-
-        let frame_info: FrameInfo = PyFrameInfo::new(
+        let frame_info = PyFrameInfo::new(
             block_size,
             block_mode,
             block_checksums,
@@ -1292,15 +946,16 @@ impl PyFrameEncoderWriter {
             content_checksum,
             content_size,
             legacy_frame,
-        )
-        .into();
-        let inner = Some(FrameEncoder::with_frame_info(frame_info, wtr));
+        );
 
         let mode = match mode {
             Some(value) => value.try_into()?,
             None => LZ4FileMode::WRITE_BYTES(String::from("wb")),
         };
 
+        let inner = Some(FrameWriter::new(frame_info, || {
+            File::create(&filename).map(BufWriter::new)
+        })?);
         Ok(Self {
             name: filename,
             mode,
@@ -1330,17 +985,16 @@ impl PyFrameEncoderWriter {
     /// current frame info
     #[getter]
     fn frame_info(&mut self) -> PyResult<PyFrameInfo> {
-        Ok(self.inner()?.frame_info().clone().into())
+        Ok(self.inner()?.info())
     }
 
     /// write bytes into writer
     pub fn write(&mut self, input: &[u8]) -> PyResult<usize> {
-        let offset = self
-            .inner()?
-            .write(input)
+        self.inner()?
+            .write_all(input)
             .map_err(|e| CompressionError::new_err(format!("{}", e)))?;
-        self.offset += offset;
-        Ok(offset)
+        self.offset += input.len();
+        Ok(input.len())
     }
 
     /// Flushes this output stream, ensuring that all intermediately buffered contents reach their destination.
@@ -1359,8 +1013,9 @@ impl PyFrameEncoderWriter {
     }
 
     pub fn close(&mut self) -> PyResult<()> {
-        self.flush()?;
-        self.inner = None;
+        if let Some(encoder) = self.inner.take() {
+            encoder.finish()?.flush()?;
+        }
         Ok(())
     }
 

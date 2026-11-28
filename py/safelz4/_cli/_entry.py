@@ -211,6 +211,17 @@ def main() -> int:
 
         # Frame mode
         else:
+            options = dict(
+                block_size=args.block_size,
+                block_mode=(
+                    safelz4.BlockMode.Independent
+                    if args.block_independence
+                    else safelz4.BlockMode.Linked
+                ),
+                content_checksum=args.content_checksum,
+                block_checksums=args.block_checksums,
+                legacy_frame=args.legacy_frame,
+            )
             if args.buffer_size == -1:
                 # One-shot operation for efficiency
                 buffer = args.infile.read()
@@ -221,8 +232,8 @@ def main() -> int:
 
                 output = None
                 if mode == "c":
-                    output = safelz4.compress(
-                        buffer,
+                    output = safelz4.frame.compress_with_info(
+                        buffer, safelz4.FrameInfo(**options)
                     )
                 else:
                     output = safelz4.decompress(buffer)
@@ -234,15 +245,7 @@ def main() -> int:
                     with safelz4.open(
                         args.output.name,
                         mode="wb",
-                        block_size=args.block_size,
-                        block_mode=(
-                            safelz4.BlockMode.Independent
-                            if args.block_independence
-                            else safelz4.BlockMode.Linked
-                        ),
-                        content_checksum=args.content_checksum,
-                        block_checksums=args.block_checksums,
-                        legacy_frame=args.legacy_frame,
+                        **options,
                     ) as comp_file:
                         while content := args.infile.read(args.buffer_size):
                             comp_file.write(content)

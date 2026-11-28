@@ -1,3 +1,9 @@
+class DictCompressor:
+    """Compress independent raw LZ4 blocks using a shared dictionary."""
+
+    def __init__(self, ext_dict: bytes) -> None: ...
+    def compress(self, input: bytes) -> bytes: ...
+
 def compress(input: bytes) -> bytes:
     """
     Compress the input bytes using LZ4.

@@ -138,3 +138,21 @@ def test_decompression_prepend_size_with_dict(input_buffer):
     buffer = compress_prepend_size_with_dict(input_buffer, b"\x01\x22\x02")
     output = decompress_prepend_size_with_dict(buffer, b"\x00\x00")
     assert output == input_buffer
+
+
+def test_prepared_dictionary_blocks_are_independent():
+    dictionary = bytes(range(256)) * 4
+    compressor = safelz4.block.DictCompressor(dictionary)
+    records = [dictionary[17:171], b"", dictionary[180:255], b"other" * 99]
+    encoded = [compressor.compress(record) for record in records]
+    assert len(encoded[0]) < len(records[0]) // 2
+    for record, block in reversed(list(zip(records, encoded))):
+        assert decompress_with_dict(block, len(record), dictionary) == record
+
+
+@pytest.mark.parametrize("size", range(4))
+def test_size_prefix_must_have_four_bytes(size):
+    with pytest.raises(safelz4.error.LZ4BlockError):
+        safelz4.block.decompress_size_prepended(bytes(size))
+    with pytest.raises(safelz4.error.LZ4BlockError):
+        decompress_prepend_size_with_dict(bytes(size), b"dict")

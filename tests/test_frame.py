@@ -356,3 +356,122 @@ def test_roundtrip_idempotency():
     assert compressed1 == compressed2
     # Note: compressed1 and compressed2 might not be identical due to
     # different compression parameters or randomness, but that's okay
+
+
+def test_legacy_read_external_literal_block(tmp_path):
+    # Legacy magic, compressed length, then one LZ4 block containing "hello".
+    fixture = bytes.fromhex("02214c18 06000000 50 68656c6c6f")
+    path = tmp_path / "legacy.lz4"
+    path.write_bytes(fixture)
+    assert decompress(fixture) == b"hello"
+    assert decompress_file(str(path)) == b"hello"
+    with safelz4.open(str(path), "rb") as reader:
+        assert reader.frame_info.legacy_frame
+        assert reader.read(2) == b"he"
+        assert reader.read() == b"llo"
+        assert reader.current_block == 1
+
+
+def test_legacy_stream_across_8mib_boundary(tmp_path):
+    data = (b"0123456789abcdef" * (512 * 1024)) + b"last block"
+    path = tmp_path / "legacy.lz4"
+    with safelz4.open(str(path), "wb", legacy_frame=True) as writer:
+        writer.write(data[:200000])
+        writer.flush()
+        assert writer.write(data[200000:]) == len(data) - 200000
+    encoded = path.read_bytes()
+    assert encoded[:4] == bytes.fromhex("02214c18")
+    assert decompress(encoded) == data
+    with safelz4.open(str(path), "rb") as reader:
+        assert reader.read() == data
+        assert reader.current_block == 2
+
+
+def test_stock_footerless_frame_and_first_frame_boundary(tmp_path):
+    raw = b"stock streaming data" * 6000
+    encoded = compress(raw)
+    assert encoded[-4:] == bytes(4)
+    stock_stream = encoded[:-4]
+    assert decompress(stock_stream) == raw
+    assert decompress(encoded + compress(b"next frame")) == raw
+    path = tmp_path / "stock.lz4"
+    path.write_bytes(stock_stream)
+    assert decompress_file(str(path)) == raw
+    with safelz4.open(str(path), "rb") as reader:
+        assert reader.read() == raw
+
+
+def test_linked_blocks_checksums_and_partial_reads(tmp_path):
+    path = tmp_path / "linked.lz4"
+    data = (bytes(range(251)) * 1300) + b"tail"
+    with safelz4.open(
+        str(path),
+        "wb",
+        block_mode=BlockMode.Linked,
+        block_size=BlockSize.Max64KB,
+        block_checksums=True,
+        content_checksum=True,
+        content_size=len(data),
+    ) as writer:
+        writer.write(data)
+    assert decompress_file(str(path)) == data
+    with safelz4.open(str(path), "rb") as reader:
+        assert reader.read(37) + reader.read() == data
+        assert reader.current_block == 5
+
+
+@pytest.mark.parametrize(
+    "option", ["content_checksum", "block_checksums", "content_size", "dict_id"]
+)
+def test_legacy_rejects_modern_fields_before_opening_file(tmp_path, option):
+    path = tmp_path / "existing"
+    path.write_bytes(b"keep")
+    info = FrameInfo(
+        BlockSize.Max8MB,
+        BlockMode.Independent,
+        **{option: 1 if option in ("content_size", "dict_id") else True},
+    )
+    with pytest.raises(OSError):
+        safelz4.frame.compress_into_file_with_info(path, b"new", info)
+    assert path.read_bytes() == b"keep"
+
+
+def test_checksums_and_truncated_blocks_fail(tmp_path):
+    data = b"abcde" * 20000
+    info = FrameInfo(
+        BlockSize.Max64KB, BlockMode.Linked, True, content_checksum=True
+    )
+    frame = safelz4.frame.compress_with_info(data, info)
+    for damaged in (
+        frame[:-1],
+        frame[:16],
+        frame[:-2] + bytes([frame[-2] ^ 1]) + frame[-1:],
+    ):
+        path = tmp_path / "damaged"
+        path.write_bytes(damaged)
+        with pytest.raises(safelz4.error.DecompressionError):
+            decompress(damaged)
+        with safelz4.open(str(path), "rb") as reader:
+            with pytest.raises(safelz4.error.DecompressionError):
+                reader.read()
+
+
+def test_footerless_frame_must_satisfy_declared_content_size(tmp_path):
+    data = b"12345678" * 20000
+    info = FrameInfo(
+        BlockSize.Max64KB, BlockMode.Independent, content_size=len(data)
+    )
+    encoded = compress_with_info(data, info)
+    start = FrameInfo.read_header_size(encoded)
+    first_block = (
+        int.from_bytes(encoded[start : start + 4], "little") & 0x7FFFFFFF
+    )
+    truncated = encoded[: start + 4 + first_block]
+    with pytest.raises(safelz4.error.DecompressionError):
+        decompress(truncated)
+    path = tmp_path / "truncated.lz4"
+    path.write_bytes(truncated)
+    with safelz4.open(str(path), "rb") as reader:
+        assert reader.read(65536) == data[:65536]
+        with pytest.raises(safelz4.error.DecompressionError):
+            reader.read()
