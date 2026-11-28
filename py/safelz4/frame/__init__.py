@@ -1,15 +1,11 @@
 import os
 import io
-from typing import Union, Optional, Literal, IO, List
+from typing import Union, Optional, Literal, IO, List, Type, TypeVar
 from types import TracebackType
 from safelz4.error import LZ4Exception
 from safelz4._safelz4_rs import _frame
 
-try:
-    from typing import Self
-except ImportError:
-    # NOTE For Python < 3.12
-    from typing_extensions import Self
+Self = TypeVar("Self")
 
 __all__ = [
     "FrameInfo",
@@ -191,7 +187,7 @@ class WrappedDecoderReader(IO[bytes]):
 
     def tell(self) -> int:
         """Returns current position in block stream."""
-        return self._inner.offset()
+        return self._inner.offset
 
     def read(self, n: int = -1) -> bytes:
         """
@@ -307,13 +303,13 @@ class WrappedDecoderReader(IO[bytes]):
         if not self.closed:
             self._inner.close()
 
-    def __enter__(self) -> Self:
+    def __enter__(self: Self) -> Self:
         """Context manager entry"""
         return self
 
     def __exit__(
         self,
-        exc_type: Optional[type[BaseException]],
+        exc_type: Optional[Type[BaseException]],
         exc_value: Optional[BaseException],
         traceback: Optional[TracebackType],
     ) -> None:
@@ -475,13 +471,13 @@ class WrappedEncoderWriter(IO[bytes]):
         if not self.closed:
             self._inner.close()
 
-    def __enter__(self) -> Self:
+    def __enter__(self: Self) -> Self:
         """Context manager entry."""
         return self
 
     def __exit__(
         self,
-        exc_type: Optional[type[BaseException]],
+        exc_type: Optional[Type[BaseException]],
         exc_value: Optional[BaseException],
         traceback: Optional[TracebackType],
     ) -> None:

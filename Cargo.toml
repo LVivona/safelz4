@@ -14,9 +14,9 @@ crate-type = ["cdylib"]
 
 [dependencies]
 pyo3 = { version = "0.27", features = ['abi3', 'abi3-py38'] }
-twox-hash = { version = "1.6.3", default-features = false }
+twox-hash = { version = "2.1", default-features = false, features = ["xxhash32"] }
 memmap2 = "0.9"
-lz4_flex = { version = "=0.12", default-features = false, features = ["frame"]}
+lz4rip = { version = "0.12.10", default-features = false, features = ["frame"] }
 
 [profile.release]
 strip = true

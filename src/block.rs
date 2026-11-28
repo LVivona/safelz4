@@ -1,7 +1,51 @@
 use super::error::LZ4BlockError;
+use lz4rip::block;
 use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyBytes};
 use pyo3::Bound as PyBound;
+
+fn split_size(input: &[u8]) -> PyResult<(usize, &[u8])> {
+    let (prefix, block) = input
+        .split_first_chunk::<4>()
+        .ok_or_else(|| LZ4BlockError::new_err("missing uncompressed size"))?;
+    Ok((u32::from_le_bytes(*prefix) as usize, block))
+}
+
+fn with_size<'py>(
+    py: Python<'py>,
+    input: &[u8],
+    encode: impl FnOnce(&[u8]) -> PyResult<Vec<u8>>,
+) -> PyResult<PyBound<'py, PyBytes>> {
+    let size =
+        u32::try_from(input.len()).map_err(|_| LZ4BlockError::new_err("block size exceeds u32"))?;
+    let compressed = encode(input)?;
+    PyBytes::new_with(py, 4 + compressed.len(), |out| {
+        out[..4].copy_from_slice(&size.to_le_bytes());
+        out[4..].copy_from_slice(&compressed);
+        Ok(())
+    })
+}
+
+/// Compress independent LZ4 blocks with the same external dictionary.
+#[pyclass(module = "safelz4.block")]
+struct DictCompressor {
+    inner: block::DictCompressor,
+}
+
+#[pymethods]
+impl DictCompressor {
+    #[new]
+    fn new(ext_dict: &[u8]) -> Self {
+        Self {
+            inner: block::DictCompressor::new(ext_dict),
+        }
+    }
+
+    /// Compress one block. Decode it with decompress_with_dict and the same dictionary.
+    fn compress<'py>(&mut self, py: Python<'py>, input: &[u8]) -> PyBound<'py, PyBytes> {
+        PyBytes::new(py, &self.inner.compress(input))
+    }
+}
 
 /// Obtain the maximum output size of the block
 ///
@@ -16,7 +60,7 @@ use pyo3::Bound as PyBound;
 #[pyo3(signature = (input_len))]
 #[inline]
 fn get_maximum_output_size(input_len: usize) -> usize {
-    lz4_flex::block::get_maximum_output_size(input_len)
+    block::get_maximum_output_size(input_len)
 }
 
 /// Compress the input bytes using LZ4.
@@ -30,7 +74,7 @@ fn get_maximum_output_size(input_len: usize) -> usize {
 #[pyfunction]
 #[pyo3(signature = (input))]
 fn compress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyBytes>> {
-    let output = lz4_flex::compress(input);
+    let output = block::compress(input);
     Ok(PyBytes::new(py, &output))
 }
 
@@ -48,9 +92,7 @@ fn compress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyBytes
 #[pyfunction]
 #[pyo3(signature = (input))]
 fn compress_prepend_size<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyBytes>> {
-    let output = lz4_flex::compress_prepend_size(input);
-    let pybytes = PyBytes::new(py, &output);
-    Ok(pybytes)
+    with_size(py, input, |bytes| Ok(block::compress(bytes)))
 }
 
 /// Compress all bytes of input into the output array
@@ -68,10 +110,18 @@ fn compress_into(input: &[u8], output: PyBound<'_, PyByteArray>) -> PyResult<usi
     //NOTE: for possible safer practice it might be better
     //       to alloc mut vec, and return than using Pybound<'_, PyByteArray>.
     let buffer = unsafe { output.as_bytes_mut() };
-    let size = lz4_flex::compress_into(input, buffer)
-        .map_err(|e| LZ4BlockError::new_err(format!("{e}")))?;
+    let size =
+        block::compress_into(input, buffer).map_err(|e| LZ4BlockError::new_err(format!("{e}")))?;
 
     Ok(size)
+}
+
+fn encode_with_dict(input: &[u8], dict: &[u8]) -> PyResult<Vec<u8>> {
+    let mut output = vec![0; block::get_maximum_output_size(input.len())];
+    let size = block::compress_into_with_dict(input, &mut output, dict)
+        .map_err(|e| LZ4BlockError::new_err(e.to_string()))?;
+    output.truncate(size);
+    Ok(output)
 }
 
 /// Compress the input bytes using a user-provided dictionary.
@@ -89,7 +139,7 @@ fn compress_with_dict<'py>(
     input: &[u8],
     ext_dict: &[u8],
 ) -> PyResult<PyBound<'py, PyBytes>> {
-    let output = lz4_flex::block::compress_with_dict(input, ext_dict);
+    let output = encode_with_dict(input, ext_dict)?;
     Ok(PyBytes::new(py, &output))
 }
 
@@ -109,8 +159,7 @@ fn compress_prepend_size_with_dict<'py>(
     input: &[u8],
     ext_dict: &[u8],
 ) -> PyResult<PyBound<'py, PyBytes>> {
-    let output = lz4_flex::block::compress_prepend_size_with_dict(input, ext_dict);
-    Ok(PyBytes::new(py, &output))
+    with_size(py, input, |bytes| encode_with_dict(bytes, ext_dict))
 }
 
 /// Decompress input bytes into the provided output buffer.
@@ -128,7 +177,7 @@ fn compress_prepend_size_with_dict<'py>(
 fn decompress_into(input: &[u8], output: PyBound<'_, PyByteArray>) -> PyResult<usize> {
     let buffer = unsafe { output.as_bytes_mut() };
 
-    let size = lz4_flex::decompress_into(input, buffer)
+    let size = block::decompress_into(input, buffer)
         .map_err(|e| LZ4BlockError::new_err(format!("{e}")))?;
     Ok(size)
 }
@@ -148,8 +197,8 @@ fn decompress<'py>(
     input: &[u8],
     min_size: usize,
 ) -> PyResult<PyBound<'py, PyBytes>> {
-    let output = lz4_flex::decompress(input, min_size)
-        .map_err(|e| LZ4BlockError::new_err(format!("{e}")))?;
+    let output =
+        block::decompress(input, min_size).map_err(|e| LZ4BlockError::new_err(format!("{e}")))?;
     Ok(PyBytes::new(py, &output))
 }
 
@@ -168,10 +217,8 @@ fn decompress_size_prepended<'py>(
     py: Python<'py>,
     input: &[u8],
 ) -> PyResult<PyBound<'py, PyBytes>> {
-    let output = lz4_flex::decompress_size_prepended(input)
-        .map_err(|e| LZ4BlockError::new_err(format!("{e}")))?;
-    let pybytes = PyBytes::new(py, &output);
-    Ok(pybytes)
+    let (size, block) = split_size(input)?;
+    decompress(py, block, size)
 }
 
 /// Decompress input bytes using a user-provided dictionary of
@@ -194,7 +241,8 @@ fn decompress_with_dict<'py>(
     min_size: usize,
     ext_dict: &[u8],
 ) -> PyResult<PyBound<'py, PyBytes>> {
-    let output = lz4_flex::block::decompress_with_dict(input, min_size, ext_dict)
+    let output = block::DecompressorRef::with_dict(ext_dict)
+        .decompress(input, min_size)
         .map_err(|e| LZ4BlockError::new_err(format!("{e}")))?;
     Ok(PyBytes::new(py, &output))
 }
@@ -216,9 +264,8 @@ fn decompress_prepend_size_with_dict<'py>(
     input: &[u8],
     ext_dict: &[u8],
 ) -> PyResult<PyBound<'py, PyBytes>> {
-    let output = lz4_flex::block::decompress_size_prepended_with_dict(input, ext_dict)
-        .map_err(|e| LZ4BlockError::new_err(format!("{e}")))?;
-    Ok(PyBytes::new(py, &output))
+    let (size, block) = split_size(input)?;
+    decompress_with_dict(py, block, size, ext_dict)
 }
 
 /// rust block module handles over all structure of the compression format.
@@ -232,6 +279,8 @@ fn decompress_prepend_size_with_dict<'py>(
 /// ```
 pub(crate) fn register_block_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let block_m = PyModule::new(m.py(), "_block")?;
+
+    block_m.add_class::<DictCompressor>()?;
 
     // block compression
     block_m.add_function(wrap_pyfunction!(compress, &block_m)?)?;

@@ -13,8 +13,7 @@
     <a href="https://pepy.tech/projects/safelz4"><img src="https://static.pepy.tech/personalized-badge/safelz4?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads" alt="PyPI Downloads"></a>
 </p>
 
-Python bindings for [lz4_flex](https://github.com/PSeitz/lz4_flex), the fastest pure-Rust implementation of the LZ4 compression algorithm.
-
+Python bindings for LZ4 block and frame compression with [lz4rip](https://github.com/paddor/lz4rip).
 
 ## Installation
 
@@ -77,6 +76,19 @@ blocks = chunk_blocks("dickens.txt")
 for block in blocks:
     output = decompress_size_prepended(buffer)
     sys.stdout.write(output.decode("utf-8"))
+```
+
+For a batch of similar records, prepare a shared dictionary once. Every
+compressed record can be decoded independently with the same dictionary.
+
+```python
+from safelz4.block import DictCompressor, decompress_with_dict
+
+dictionary = b'{"event":"connection","status":"accepted","peer":'
+encoder = DictCompressor(dictionary)
+record = b'{"event":"connection","status":"accepted","peer":42}'
+compressed = encoder.compress(record)
+assert decompress_with_dict(compressed, len(record), dictionary) == record
 ```
 
 ### Frame Format
@@ -175,11 +187,15 @@ Benchmark results are available in the `benches` folder. We evaluated performanc
 
 **NOTE**: All benchmarks were performed using python package `pypref`, on a system equipped with an Apple M4 Max processor and 36GB of unified memory.
 
+### Legacy frames
+
+Use `legacy_frame=True` or `BlockSize.Max8MB` to write a legacy LZ4 frame with independent 8 MiB blocks. The CLI accepts `--legacy-frame`. The format has no checksum, content size or dictionary ID fields. A partial final block is written when the writer closes.
+
 ## Acknowledgement
 
 This project acknowledges the outstanding work of Yann Collet.
 
-Special thanks also to the maintainers of the [lz4_flex](https://github.com/PSeitz/lz4_flex) Rust crate for providing a safe, pure-Rust implementation of LZ4 compression and decompression.
+Special thanks also to the maintainers of the [lz4_flex](https://github.com/PSeitz/lz4_flex) Rust crate for providing safelz4’s original Rust backend.
 
 ## Other Implementation
 
