@@ -29,16 +29,15 @@ fn with_size<'py>(
 /// Compress independent LZ4 blocks with the same external dictionary.
 #[pyclass(module = "safelz4.block")]
 struct DictCompressor {
-    inner: block::DictCompressor,
+    inner: Box<block::DictCompressor>,
 }
 
 #[pymethods]
 impl DictCompressor {
     #[new]
     fn new(ext_dict: &[u8]) -> Self {
-        Self {
-            inner: block::DictCompressor::new(ext_dict),
-        }
+        Self { inner : Box::new(block::DictCompressor::new(ext_dict)) }
+        
     }
 
     /// Compress one block. Decode it with decompress_with_dict and the same dictionary.
@@ -46,6 +45,7 @@ impl DictCompressor {
         PyBytes::new(py, &self.inner.compress(input))
     }
 }
+
 
 /// Obtain the maximum output size of the block
 ///
