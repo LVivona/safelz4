@@ -3,7 +3,7 @@
 use std::io::{self, Write};
 
 use super::{PyBlockSize, PyFrameInfo, LEGACY_BLOCK_SIZE, LZ4F_LEGACY_MAGIC_NUMBER};
-use lz4rip::{block, frame::FrameEncoder};
+use lz4rip::{block, block::Profile, frame::FrameEncoder};
 
 pub(super) enum FrameWriter<W: Write> {
     Modern(Box<FrameEncoder<W>>),
@@ -32,10 +32,9 @@ impl<W: Write> FrameWriter<W> {
                 pending: Vec::new(),
             })
         } else {
-            Ok(Self::Modern(Box::new(FrameEncoder::with_frame_info(
-                info.try_into()?,
-                output,
-            ))))
+            Ok(Self::Modern(Box::new(
+                FrameEncoder::with_frame_info(info.try_into()?, output).profile(Profile::Standard),
+            )))
         }
     }
 

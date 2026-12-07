@@ -36,8 +36,9 @@ struct DictCompressor {
 impl DictCompressor {
     #[new]
     fn new(ext_dict: &[u8]) -> Self {
-        Self { inner : Box::new(block::DictCompressor::new(ext_dict)) }
-        
+        Self {
+            inner: Box::new(block::DictCompressor::new(ext_dict)),
+        }
     }
 
     /// Compress one block. Decode it with decompress_with_dict and the same dictionary.
@@ -45,7 +46,6 @@ impl DictCompressor {
         PyBytes::new(py, &self.inner.compress(input))
     }
 }
-
 
 /// Obtain the maximum output size of the block
 ///
