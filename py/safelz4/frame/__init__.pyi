@@ -1,15 +1,17 @@
+from __future__ import annotations
 import os
 import io
+import pathlib
 from typing import Optional, Union, Literal, Final, List, IO, overload
 from types import TracebackType
 
 try:
     from typing import Self
 except ImportError:
-    # NOTE For Python < 3.12
+    # NOTE: For Python < 3.11
     from typing_extensions import Self
 
-from enum import IntEnum, Enum
+from enum import IntEnum
 
 FLG_RESERVED_MASK: Final[int]
 FLG_VERSION_MASK: Final[int]
@@ -32,8 +34,9 @@ MAGIC_NUMBER_SIZE: Final[int]
 MIN_FRAME_INFO_SIZE: Final[int]
 MAX_FRAME_INFO_SIZE: Final[int]
 BLOCK_INFO_SIZE: Final[int]
+BLOCK_UNCOMPRESSED_SIZE_BIT: Final[int]
 
-class BlockMode(Enum):
+class BlockMode(IntEnum):
     """
     Block mode for frame compression.
 
@@ -42,8 +45,8 @@ class BlockMode(Enum):
         Linked: Linked block mode.
     """
 
-    Independent = "Independent"
-    Linked = "Linked"
+    Independent = 0
+    Linked = 1
 
 class BlockSize(IntEnum):
     """
@@ -51,8 +54,8 @@ class BlockSize(IntEnum):
     blocks within the frame.
 
     Attributes:
-        Auto: Will detect optimal frame size based on the size of the first
-        write call.
+        Auto: Detects the optimal block size based on the size of the
+            first write call.
         Max64KB: The default block size (64KB).
         Max256KB: 256KB block size.
         Max1MB: 1MB block size.
@@ -68,12 +71,18 @@ class BlockSize(IntEnum):
     Max8MB = 8
 
     @staticmethod
-    def from_buf_length(buf_len: int):
-        """Try to find optimal size based on passed buffer length."""
+    def from_buf_length(buf_len: int) -> BlockSize:
+        """Try to find the optimal size based on the passed buffer length."""
         ...
 
     def get_size(self) -> int:
-        """Return the size in bytes"""
+        """
+        Return the size in bytes.
+
+        Raises:
+            (`LZ4Exception`): If the block size is `Auto`, which has no
+                predetermined size.
+        """
         ...
 
 class FrameInfo:
@@ -81,16 +90,8 @@ class FrameInfo:
     Information about a compression frame.
     """
 
-    content_size: Optional[int]
-    block_size: BlockSize
-    block_mode: BlockMode
-    block_checksums: bool
-    dict_id: Optional[int]
-    content_checksum: bool
-    legacy_frame: bool
-
     def __new__(
-        self,
+        cls,
         block_size: BlockSize,
         block_mode: BlockMode,
         block_checksums: Optional[bool] = None,
@@ -102,20 +103,21 @@ class FrameInfo:
     @staticmethod
     def default() -> Self:
         """
-        build a default `FrameInfo` class.
+        Build a default `FrameInfo` object.
 
         Returns:
-            (`FrameInfo`): default object.
+            (`FrameInfo`): Default object.
         """
         ...
 
     @staticmethod
     def read_header_info(input: bytes) -> Self:
-        """Read bytes info to construct frame header."""
+        """Read bytes to construct the frame header info."""
         ...
 
-    def read_header_size(input: bytes) -> Self:
-        """Read the size of the frame header info"""
+    @staticmethod
+    def read_header_size(input: bytes) -> int:
+        """Read the size of the frame header info."""
         ...
 
     @property
@@ -128,12 +130,12 @@ class FrameInfo:
     def block_size(self, value: BlockSize) -> None: ...
     @property
     def block_mode(self) -> BlockMode: ...
+    @block_mode.setter
+    def block_mode(self, value: BlockMode) -> None: ...
     @property
     def content_size(self) -> Optional[int]: ...
     @content_size.setter
     def content_size(self, value: int) -> None: ...
-    @property
-    def content_sum(self) -> bool: ...
     @property
     def content_checksum(self) -> bool: ...
     @content_checksum.setter
@@ -147,17 +149,17 @@ class FrameInfo:
 
 def decompress(input: bytes) -> bytes:
     """
-    Decompresses a buffer of bytes using thex LZ4 frame format.
+    Decompresses a buffer of bytes using the LZ4 frame format.
 
     Args:
         input (`bytes`):
-            A byte containing LZ4-compressed data (in frame format).
-            Typically obtained from a prior call to an `compress` or read from
-            a compressed file `compress_into_file`.
+            A bytes object containing LZ4-compressed data (in frame format).
+            Typically obtained from a prior call to `compress` or read from
+            a compressed file created by `compress_into_file`.
 
     Returns:
         (`bytes`):
-            the decompressed (original) representation of the input bytes.
+            The decompressed (original) representation of the input bytes.
 
     Example:
 
@@ -165,8 +167,8 @@ def decompress(input: bytes) -> bytes:
     from safelz4 import decompress
 
     output = None
-    with open("datafile.lz4", "r")  as file:
-        buffer = file.read(-1).encode("utf-8")
+    with open("datafile.lz4", "rb") as file:
+        buffer = file.read(-1)
         output = decompress(buffer)
     ```
     """
@@ -174,7 +176,7 @@ def decompress(input: bytes) -> bytes:
 
 def decompress_file(filename: Union[os.PathLike, str]) -> bytes:
     """
-    Decompresses a buffer of bytes into a file using thex LZ4 frame format.
+    Decompresses an LZ4 frame file and returns its contents as bytes.
 
     Args:
         filename (`str` or `os.PathLike`):
@@ -182,7 +184,7 @@ def decompress_file(filename: Union[os.PathLike, str]) -> bytes:
 
     Returns:
         (`bytes`):
-            the decompressed (original) representation of the input bytes.
+            The decompressed (original) contents of the file.
 
     Example:
 
@@ -197,14 +199,15 @@ def decompress_file(filename: Union[os.PathLike, str]) -> bytes:
 
 def compress(input: bytes) -> bytes:
     """
-    Compresses a buffer of LZ4-compressed bytes using the LZ4 frame format.
+    Compresses a buffer of bytes using the LZ4 frame format.
 
     Args:
         input (`bytes`):
             An arbitrary byte buffer to be compressed.
+
     Returns:
         (`bytes`):
-             the LZ4 frame-compressed representation of the input bytes.
+            The LZ4 frame-compressed representation of the input bytes.
 
     Example:
     ```python
@@ -221,13 +224,13 @@ def compress(input: bytes) -> bytes:
 
 def compress_into_file(filename: Union[os.PathLike, str], input: bytes) -> None:
     """
-    Compresses a buffer of bytes into a file using using the LZ4 frame format.
+    Compresses a buffer of bytes into a file using the LZ4 frame format.
 
     Args:
         filename (`str` or `os.PathLike`):
             The filename we are saving into.
         input (`bytes`):
-            un-compressed representation of the input bytes.
+            The uncompressed representation of the input bytes.
 
     Returns:
         (`None`)
@@ -250,16 +253,18 @@ def compress_into_file_with_info(
     info: Optional[FrameInfo] = None,
 ) -> None:
     """
-    Compresses a buffer of bytes into a file using using the LZ4 frame format,
-    with more control on Block Linkage.
+    Compresses a buffer of bytes into a file using the LZ4 frame format,
+    with more control over block linkage.
 
     Args:
-        filename (`str`, or `os.PathLike`):
+        filename (`str` or `os.PathLike`):
             The filename we are saving into.
         input (`bytes`):
-            fixed set of bytes to be compressed.
+            The bytes to compress.
         info (`FrameInfo`, *optional*, defaults to `None`):
-            The metadata for de/compressing with lz4 frame format.
+            The frame parameters (block size, block mode, checksums, etc.)
+            used for compressing with the LZ4 frame format. Uses defaults
+            if `None`.
 
     Returns:
         (`None`)
@@ -269,77 +274,64 @@ def compress_into_file_with_info(
 def compress_with_info(
     input: bytes,
     info: Optional[FrameInfo] = None,
-) -> None:
+) -> bytes:
     """
-    Compresses a buffer of bytes into byte buffer using using the LZ4 frame
-    format, with more control on Frame.
+    Compresses a buffer of bytes into a byte buffer using the LZ4 frame
+    format, with more control over the frame.
 
     Args:
         input (`bytes`):
-            fixed set of bytes to be compressed.
+            The bytes to compress.
         info (`FrameInfo`, *optional*, defaults to `None`):
-            The metadata for de/compressing with lz4 frame format.
+            The frame parameters (block size, block mode, checksums, etc.)
+            used for compressing with the LZ4 frame format. Uses defaults
+            if `None`.
 
     Returns:
         (`bytes`):
-            the LZ4 frame-compressed representation of the input bytes.
+            The LZ4 frame-compressed representation of the input bytes.
     """
     ...
 
 @overload
 def is_framefile(name: Union[os.PathLike, str]) -> bool:
     """
-    Check if a file is a valid LZ4 Frame file by reading its header
+    Check if a file is a valid LZ4 frame file by reading its header.
 
     Args:
         name (`str` or `os.PathLike`):
-            The filename we are saving into.
+            The name of the file to check.
 
     Returns:
-        (`bool`): true if the file appears to be a valid LZ4 file
+        (`bool`): True if the file appears to be a valid LZ4 file.
     """
     ...
 
 @overload
 def is_framefile(name: bytes) -> bool:
     """
-    Check if a file is a valid LZ4 Frame file by reading its header
+    Check if the bytes begin with a valid LZ4 frame header.
 
     Args:
         name (`bytes`):
-            Abritary fixed set of bytes.
+            Arbitrary fixed set of bytes.
 
     Returns:
-        (`bool)`: true if the file appears to be a valid LZ4 file
+        (`bool`): True if the bytes appear to be a valid LZ4 frame.
     """
     ...
 
 @overload
 def is_framefile(name: io.BufferedReader) -> bool:
     """
-    Check if a file is a valid LZ4 Frame file by reading its header
+    Check if a stream is a valid LZ4 frame file by reading its header.
 
     Args:
         name (`io.BufferedReader`):
-            Io reader to which we can read fix sized bytes.
+            I/O reader from which bytes can be read.
 
     Returns:
-        (`bool)`: true if the file appears to be a valid LZ4 file
-    """
-    ...
-
-def decompress_prepend_size_with_dict(input: bytes, ext_dict: bytes) -> bytes:
-    """
-    Decompress input bytes using a user-provided dictionary of bytes,
-    size is already pre-appended.
-    Args:
-        input (`bytes`):
-            fixed set of bytes to be decompressed.
-        ext_dict (`bytes`):
-            Dictionary used for decompression.
-
-    Returns:
-        (`bytes`): decompressed data.
+        (`bool`): True if the stream appears to be a valid LZ4 file.
     """
     ...
 
@@ -355,25 +347,27 @@ class FrameDecoderReader:
 
     Raises:
         (`IOError`):
-            Rasied if the file cannot be opened or memory-mapped.
+            Raised if the file cannot be opened or memory-mapped.
         (`ReadError`):
-            Raised if reading invalid memeory in the mmap.
+            Raised if reading invalid memory in the mmap.
         (`HeaderError`):
-            Rasied if reading file header fails.
+            Raised if reading the file header fails.
+        (`DecompressionError`):
+            Raised if decompression fails.
     """
 
     def __new__(
-        self,
+        cls,
         filename: Union[os.PathLike, str],
         mode: Optional[Literal["rb", "rb|lz4"]] = None,
     ) -> Self: ...
-    @getattr
+    @property
     def closed(self) -> bool: ...
-    @getattr
-    def name(self) -> str: ...
-    @getattr
+    @property
+    def name(self) -> pathlib.Path: ...
+    @property
     def mode(self) -> Literal["rb", "rb|lz4"]: ...
-    @getattr
+    @property
     def offset(self) -> int:
         """
         Returns the offset after the LZ4 frame header.
@@ -383,17 +377,17 @@ class FrameDecoderReader:
         """
         ...
 
-    @getattr
+    @property
     def current_block(self) -> int:
         """
-        Return the amounf of blocks that has been read.
+        Returns the number of blocks that have been read.
 
         Returns:
-            (`int`): current block number.
+            (`int`): Current block number.
         """
         ...
 
-    @getattr
+    @property
     def content_size(self) -> Optional[int]:
         """
         Returns the content size specified in the LZ4 frame header.
@@ -403,7 +397,7 @@ class FrameDecoderReader:
         """
         ...
 
-    @getattr
+    @property
     def block_size(self) -> BlockSize:
         """
         Returns the block size used in the LZ4 frame.
@@ -413,7 +407,7 @@ class FrameDecoderReader:
         """
         ...
 
-    @getattr
+    @property
     def block_checksum(self) -> bool:
         """
         Checks if block checksums are enabled for this frame.
@@ -423,7 +417,7 @@ class FrameDecoderReader:
         """
         ...
 
-    @getattr
+    @property
     def frame_info(self) -> FrameInfo:
         """
         Returns a copy of the parsed frame header.
@@ -433,7 +427,7 @@ class FrameDecoderReader:
         """
         ...
 
-    def read(self, size: int) -> bytes:
+    def read(self, size: int = -1) -> Optional[bytes]:
         """
         Reads and returns a decompressed block of the specified size.
         This method attempts to read a block of compressed data
@@ -441,14 +435,17 @@ class FrameDecoderReader:
         when working with framed compression formats such as LZ4.
 
         Args:
-            size (`int`): The number of bytes to return after decompression.
+            size (`int`, **optional**, default: -1):
+                The number of bytes to return after decompression.
+                If -1, read all remaining data.
 
         Returns:
-            (`bytes`): A decompressed byte string of the requested size.
+            (`Optional[bytes]`): A decompressed byte string of the requested
+                size, or None if `size` is positive and no data remain.
 
         Raises:
             (`ValueError`):
-                Rasied if the file is closed
+                Raised if the file is closed, or if `size` is less than -1.
             (`ReadError`):
                 Raised if the input stream cannot be read or is incomplete.
             (`DecompressionError`):
@@ -462,7 +459,7 @@ class FrameDecoderReader:
         ...
 
     def close(self) -> None:
-        """close file"""
+        """Close the file."""
         ...
 
     def __enter__(self) -> Self:
@@ -481,7 +478,7 @@ class FrameDecoderReader:
         traceback: Optional[TracebackType],
     ) -> None:
         """
-        Context manager exit
+        Context manager exit.
         """
         ...
 
@@ -493,41 +490,76 @@ class FrameEncoderWriter:
     Write LZ4 frame-compressed data to a file.
 
     Args:
-        filename (`str`):
+        filename (`str` or `os.PathLike`):
             Output file path.
-        info (`FrameInfo`, *optional*, defaults to `None`):
-            Frame parameters; uses defaults if None.
+        mode (`Literal["wb", "wb|lz4"]`, **optional**):
+            File mode used for writing. Defaults to "wb" if None.
+        block_size (`BlockSize`):
+            Size of individual data blocks within the frame.
+        block_mode (`BlockMode`):
+            Block mode (independent or linked).
+        block_checksums (`bool`, *optional*):
+            Whether to enable block checksums.
+        dict_id (`int`, *optional*):
+            Dictionary ID to store in the frame header.
+        content_checksum (`bool`, *optional*):
+            Whether to enable the content checksum.
+        content_size (`int`, *optional*):
+            Content size to store in the frame header.
+        legacy_frame (`bool`, *optional*):
+            Whether to use the legacy frame format.
 
     Raises:
         (`LZ4Exception`):
-            Rasied when the file is closed.
+            Raised when the file is closed.
         (`CompressionError`):
             Raised when a compression method is not supported or when
             the data cannot be encoded properly.
     """
 
     def __new__(
-        self,
+        cls,
         filename: Union[os.PathLike, str],
-        block_size: BlockSize = ...,
-        block_mode: BlockMode = ...,
-        block_checksums: Optional[bool] = ...,
-        dict_id: Optional[int] = ...,
-        content_checksum: Optional[bool] = ...,
-        content_size: Optional[int] = ...,
-        legacy_frame: Optional[bool] = ...,
+        mode: Optional[Literal["wb", "wb|lz4"]],
+        block_size: BlockSize,
+        block_mode: BlockMode,
+        block_checksums: Optional[bool] = None,
+        dict_id: Optional[int] = None,
+        content_checksum: Optional[bool] = None,
+        content_size: Optional[int] = None,
+        legacy_frame: Optional[bool] = None,
     ) -> Self: ...
-    @getattr
+    @property
     def closed(self) -> bool: ...
-    @getattr
-    def name(self) -> str: ...
-    @getattr
+    @property
+    def name(self) -> pathlib.Path: ...
+    @property
+    def mode(self) -> Literal["wb", "wb|lz4"]:
+        """
+        Returns the mode of the writer.
+
+        Returns:
+            (`Literal["wb", "wb|lz4"]`): The mode used for writing to the file.
+        """
+        ...
+
+    @property
     def offset(self) -> int:
         """
         Returns the current write offset (total bytes written).
 
         Returns:
             (`int`): The number of bytes written so far.
+        """
+        ...
+
+    @property
+    def frame_info(self) -> FrameInfo:
+        """
+        Returns the current frame info.
+
+        Returns:
+            (`FrameInfo`): Frame header metadata object.
         """
         ...
 
@@ -543,15 +575,6 @@ class FrameEncoderWriter:
 
         Raises:
             (`CompressionError`): If compression or writing fails.
-        """
-        ...
-
-    def mode(self) -> Literal["wb", "wb|lz4"]:
-        """
-        Return current mode
-
-        Returns:
-            (`Literal["wb", "rb"]`): mode of reading or writing into file.
         """
         ...
 
@@ -575,7 +598,7 @@ class FrameEncoderWriter:
 
     def __enter__(self) -> Self:
         """
-        Context manager entry — returns self.
+        Context manager entry; returns self.
 
         Returns:
             (`FrameEncoderWriter`): The writer instance itself.
@@ -589,13 +612,13 @@ class FrameEncoderWriter:
         traceback: Optional[TracebackType],
     ) -> None:
         """
-        Context manager exit — flushes and closes the writer.
+        Context manager exit; flushes and closes the writer.
         """
         ...
 
 class WrappedDecoderReader(IO[bytes]):
     """
-    Wrapper that combines IO[bytes] interface with FrameDecoderReader
+    Wrapper that combines the IO[bytes] interface with FrameDecoderReader
     functionality. This makes the LZ4 decoder compatible with Python's
     standard I/O system.
     """
@@ -616,7 +639,7 @@ class WrappedDecoderReader(IO[bytes]):
     @property
     def block_size(self) -> BlockSize: ...
     @property
-    def content_sized(self) -> Optional[int]: ...
+    def content_size(self) -> Optional[int]: ...
     @property
     def block_checksum(self) -> bool: ...
     @property
@@ -636,25 +659,24 @@ class WrappedDecoderReader(IO[bytes]):
         ...
 
     def tell(self) -> int:
-        """Returns current position in block stream."""
+        """Returns the current position in the block stream."""
         ...
 
     def read(self, n: int = -1) -> bytes:
         """
-        Read and return up to size bytes.
+        Read and return up to n bytes.
 
         Args:
-            size (`int`, **optional**, default to -1):
+            n (`int`, **optional**, default to -1):
                 Number of bytes to read. If -1 or None,
                 read all remaining data.
 
         Returns:
-            (`bytes`): block read from the stream return sized bytes of said
-                       block.
+            (`bytes`): The bytes read from the stream.
 
         Raises:
             (`ValueError`):
-                Rasied if the file is closed
+                Raised if the file is closed.
             (`ReadError`):
                 Raised if the input stream cannot be read or is incomplete.
             (`DecompressionError`):
@@ -682,11 +704,11 @@ class WrappedDecoderReader(IO[bytes]):
 
         Raises:
             (`ValueError`):
-                Rasied if the file is closed
+                Raised if the file is closed.
             (`ReadError`):
                 Raised when there is an issue reading the block.
             (`DecompressionError`):
-                Raised decompression method is not supported or when
+                Raised when the decompression method is not supported or when
                 the data cannot be decoded properly.
         """
         ...
@@ -701,16 +723,17 @@ class WrappedDecoderReader(IO[bytes]):
                 If -1, read all lines.
 
         Returns:
-            (`List[bytes]`): List of lines, each including trailing newline.
+            (`List[bytes]`): List of lines, each including the trailing
+                newline.
 
         Raises:
             (`ValueError`):
-                Raised if the file is closed
+                Raised if the file is closed.
         """
         ...
 
     def __enter__(self) -> Self:
-        """Context manager entry"""
+        """Context manager entry."""
         ...
 
     def __exit__(
@@ -719,7 +742,7 @@ class WrappedDecoderReader(IO[bytes]):
         exc_value: Optional[BaseException],
         traceback: Optional[TracebackType],
     ) -> None:
-        """Context manager exit"""
+        """Context manager exit."""
         ...
 
     def __str__(self): ...
@@ -727,7 +750,7 @@ class WrappedDecoderReader(IO[bytes]):
 
 class WrappedEncoderWriter(IO[bytes]):
     """
-    Wrapper that combines IO[bytes] interface with
+    Wrapper that combines the IO[bytes] interface with
     FrameEncoderWriter functionality. This makes the LZ4
     encoder compatible with Python's standard I/O system.
     """
@@ -771,7 +794,7 @@ class WrappedEncoderWriter(IO[bytes]):
         ...
 
     def tell(self) -> int:
-        """Returns current position in the stream."""
+        """Returns the current position in the stream."""
         ...
 
     def write(self, data: bytes) -> int:
@@ -779,7 +802,7 @@ class WrappedEncoderWriter(IO[bytes]):
         Write data to the stream.
 
         Args:
-            (`data`): Data to write.
+            data (`bytes`): Data to write.
 
         Returns:
             (`int`): Number of bytes written.
@@ -795,7 +818,7 @@ class WrappedEncoderWriter(IO[bytes]):
         Write a list of bytes-like objects to the stream.
 
         Args:
-            lines (`List[bytes]`): Iterable of bytes-like objects.
+            lines (`List[bytes]`): List of bytes-like objects.
 
         Raises:
             (`ValueError`): If the file is closed.

@@ -1,6 +1,7 @@
 from safelz4._safelz4_rs import _block
 
 __all__ = [
+    "DictCompressor",
     "compress",
     "compress_into",
     "compress_prepend_size",
@@ -13,6 +14,7 @@ __all__ = [
     "get_maximum_output_size",
 ]
 
+DictCompressor = _block.DictCompressor
 compress = _block.compress
 compress_prepend_size = _block.compress_prepend_size
 compress_into = _block.compress_into
