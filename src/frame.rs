@@ -50,11 +50,11 @@ const MIN_FRAME_INFO_SIZE: usize = 7;
 const MAX_FRAME_INFO_SIZE: usize = 19;
 const BLOCK_INFO_SIZE: usize = 4;
 
-///Block mode for frame compression.
+/// Block mode for frame compression.
 ///
-///Attributes:
-///    Independent: Independent block mode.
-///    Linked: Linked block mode.
+/// Attributes:
+///     Independent: Independent block mode.
+///     Linked: Linked block mode.
 #[pyclass(from_py_object, eq, eq_int, name = "BlockMode")]
 #[derive(Default, Debug, Eq, PartialEq, Clone, Copy)]
 enum PyBlockMode {
@@ -82,8 +82,9 @@ impl From<BlockMode> for PyBlockMode {
 }
 
 /// Block size for frame compression.
+///
 /// Attributes:
-///     Auto: Will detect optimal frame size based on the size of the first write call.
+///     Auto: Detects the optimal block size based on the size of the first write call.
 ///     Max64KB: The default block size (64KB).
 ///     Max256KB: 256KB block size.
 ///     Max1MB: 1MB block size.
@@ -92,10 +93,10 @@ impl From<BlockMode> for PyBlockMode {
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 #[pyclass(from_py_object, eq, eq_int, name = "BlockSize")]
 enum PyBlockSize {
-    /// Will detect optimal frame size based on the size of the first write call.
+    /// Detects the optimal block size based on the size of the first write call.
     #[default]
     Auto = 0,
-    /// The default block size.
+    /// The default block size (64KB).
     Max64KB = 4,
     /// 256KB block size.
     Max256KB = 5,
@@ -109,7 +110,7 @@ enum PyBlockSize {
 
 #[pymethods]
 impl PyBlockSize {
-    /// Try to find optimal size based on passed buffer length.
+    /// Try to find the optimal size based on the passed buffer length.
     #[staticmethod]
     pub fn from_buf_length(buf_len: usize) -> Self {
         let mut blocksize = PyBlockSize::Max4MB;
@@ -123,7 +124,7 @@ impl PyBlockSize {
         PyBlockSize::Max64KB
     }
 
-    /// Return the size in bytes
+    /// Return the size in bytes.
     pub fn get_size(&self) -> PyResult<usize> {
         match self {
             PyBlockSize::Auto => Err(LZ4Exception::new_err(
@@ -170,6 +171,7 @@ impl From<BlockSize> for PyBlockSize {
 }
 
 /// Information about a compression frame.
+///
 /// Attributes:
 ///     content_size: If set, includes the total uncompressed size of data in the frame.
 ///     block_size: The maximum uncompressed size of each data block.
@@ -189,7 +191,7 @@ struct PyFrameInfo {
     /// The identifier for the dictionary that must be used to correctly decode data.
     /// The compressor and the decompressor must use exactly the same dictionary.
     ///
-    /// Note that this is currently unsupported and for this reason it's not pub.
+    /// Note that this is currently unsupported and for this reason it is not `pub`.
     #[allow(dead_code)]
     pub(crate) dict_id: Option<u32>,
 
@@ -198,7 +200,7 @@ struct PyFrameInfo {
     /// If set, includes a content checksum to verify that the full frame contents have been
     /// decoded correctly.
     pub content_checksum: bool,
-    /// If set, use the legacy frame format
+    /// If set, use the legacy frame format.
     pub legacy_frame: bool,
 }
 
@@ -262,9 +264,10 @@ impl PyFrameInfo {
         }
     }
 
-    /// Build a default `FrameInfo` class.
+    /// Build a default `FrameInfo` object.
+    ///
     /// Returns:
-    ///     (`FrameInfo`): default object.
+    ///     (`FrameInfo`): Default object.
     #[staticmethod]
     fn default() -> Self {
         Self {
@@ -274,19 +277,16 @@ impl PyFrameInfo {
 
     /// Read the size of the frame header info.
     ///
-    /// Since the header size is dynamic we can read the size of the header before
+    /// Since the header size is dynamic, we can read the size of the header before
     /// we build our frame class.
     ///
-    /// Expected Output sizes:
+    /// Expected output sizes:
     ///     4 - legacy frame.
-    ///     7 - length is less then MIN_FRAME_INFO_SIZE.
-    ///     8 - magic Number is in Skippable range.
-    ///     8 - only dict_id.
-    ///     12- only content size.
-    ///     16- both content size and dict_id.
-    ///
-    /// Since the header size is dynamic we can read the size of the header before
-    /// we build our frame class.
+    ///     7 - the input is shorter than MIN_FRAME_INFO_SIZE, or the header has no optional fields.
+    ///     8 - the magic number is in the skippable range.
+    ///     11 - only dict_id (7 + 4).
+    ///     15 - only content size (7 + 8).
+    ///     19 - both content size and dict_id (7 + 8 + 4).
     #[staticmethod]
     fn read_header_size(input: &[u8]) -> PyResult<usize> {
         let length = input.len();
@@ -322,12 +322,12 @@ impl PyFrameInfo {
         Ok(required)
     }
 
-    /// Read bytes info to construct frame header.
+    /// Read bytes to construct the frame header info.
     #[staticmethod]
     fn read_header_info(mut input: &[u8]) -> PyResult<PyFrameInfo> {
         let original_input = input;
         let length = input.len();
-        // header must be big enough to index the buffer (4 byte)
+        // The header must be big enough to index the buffer (4 bytes).
         if length < MAGIC_NUMBER_SIZE {
             return Err(HeaderError::new_err("Header is too small."));
         }
@@ -338,29 +338,29 @@ impl PyFrameInfo {
             u32::from_le_bytes(buffer)
         };
 
-        // check if legacy magic number.
+        // Check if this is the legacy magic number.
         if magic_num == LZ4F_LEGACY_MAGIC_NUMBER {
             return Ok(Self::legacy());
         }
 
-        // if within reange of LZ4F next for bytes
+        // If within the skippable range, the next four bytes hold the user data length.
         if LZ4F_SKIPPABLE_MAGIC_RANGE.contains(&magic_num) {
             let mut buffer = [0u8; 4];
             input.read_exact(&mut buffer)?;
             let user_data_len = u32::from_le_bytes(buffer);
             return Err(HeaderError::new_err(format!(
-                "Within skipable frames range {user_data_len:?}."
+                "Within skippable frames range {user_data_len:?}."
             )));
         }
 
-        // compare magic number.
+        // Compare the magic number.
         if magic_num != LZ4F_MAGIC_NUMBER {
             return Err(HeaderError::new_err(format!(
                 "Wrong magic number, expected 0x{LZ4F_MAGIC_NUMBER:x}."
             )));
         }
 
-        // fixed size section
+        // Fixed-size section.
         let [flg_byte, bd_byte] = {
             let mut buffer = [0u8, 0];
             input.read_exact(&mut buffer)?;
@@ -368,13 +368,13 @@ impl PyFrameInfo {
         };
 
         if flg_byte & FLG_VERSION_MASK != FLG_SUPPORTED_VERSION_BITS {
-            // version is always 01;
+            // The version is always 01.
             return Err(HeaderError::new_err("unsupported version"));
         }
 
         if flg_byte & FLG_RESERVED_MASK != 0 || bd_byte & BD_RESERVED_MASK != 0 {
             return Err(HeaderError::new_err(
-                "flag bytes reserved bit are not supported",
+                "reserved bits in the flag bytes are not supported",
             ));
         }
 
@@ -389,7 +389,7 @@ impl PyFrameInfo {
         let block_size = match (bd_byte & BD_BLOCK_SIZE_MASK) >> BD_BLOCK_SIZE_MASK_RSHIFT {
             i @ 0..=3 => {
                 return Err(HeaderError::new_err(format!(
-                    "unsuppored block size number {i:?}"
+                    "unsupported block size number {i:?}"
                 )))
             }
             4 => PyBlockSize::Max64KB,
@@ -400,7 +400,7 @@ impl PyFrameInfo {
             _ => unreachable!(),
         };
 
-        // var len section
+        // Variable-length section.
         let mut content_size = None;
         if flg_byte & FLG_CONTENT_SIZE != 0 {
             let mut buffer = [0u8; 8];
@@ -415,7 +415,7 @@ impl PyFrameInfo {
             dict_id = Some(u32::from_le_bytes(buffer));
         }
 
-        // 1 byte header checksum
+        // 1-byte header checksum.
         let expected_checksum = {
             let mut buffer = [0u8; 1];
             input.read_exact(&mut buffer)?;
@@ -522,7 +522,7 @@ impl PyFrameInfo {
     }
 }
 
-/// Compresses a buffer of LZ4-compressed bytes using the LZ4 frame format.
+/// Compresses a buffer of bytes using the LZ4 frame format.
 ///
 /// Args:
 ///     input (`bytes`):
@@ -530,19 +530,21 @@ impl PyFrameInfo {
 ///
 /// Returns:
 ///     (`bytes`):
-///         the LZ4 frame-compressed representation of the input bytes.
+///         The LZ4 frame-compressed representation of the input bytes.
 #[pyfunction]
 #[pyo3(signature = (input))]
 fn compress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyBytes>> {
     compress_with_info(py, input, None)
 }
 
-/// Compresses a buffer of bytes into a file using using the LZ4 frame format.
+/// Compresses a buffer of bytes into a file using the LZ4 frame format.
+///
 /// Args:
 ///     filename (`str` or `os.PathLike`):
 ///         The filename we are saving into.
 ///     input (`bytes`):
-///         un-compressed representation of the input bytes.
+///         The uncompressed representation of the input bytes.
+///
 /// Returns:
 ///     (`None`)
 #[pyfunction]
@@ -551,19 +553,21 @@ fn compress_into_file(filename: PathBuf, input: &[u8]) -> PyResult<()> {
     compress_into_file_with_info(filename, input, None)
 }
 
-/// Compresses a buffer of bytes into a file using using the LZ4 frame format,
-/// with more control on Block Linkage.
+/// Compresses a buffer of bytes into a file using the LZ4 frame format,
+/// with more control over block linkage.
 ///
 /// Args:
-///    filename (`str`, or `os.PathLike`):
-///        The filename we are saving into.
-///    input (`bytes`):
-///        fixed set of bytes to be compressed.
-///    info (`FrameInfo, *optional*, defaults to `None``):
-///        The metadata for de/compressing with lz4 frame format.
+///     filename (`str` or `os.PathLike`):
+///         The filename we are saving into.
+///     input (`bytes`):
+///         The bytes to compress.
+///     info (`FrameInfo`, *optional*, defaults to `None`):
+///         The frame parameters (block size, block mode, checksums, etc.)
+///         used for compressing with the LZ4 frame format. Uses defaults
+///         if `None`.
 ///
 /// Returns:
-///    (`None`)
+///     (`None`)
 #[pyfunction]
 #[pyo3(signature = (filename, input, info = None))]
 fn compress_into_file_with_info(
@@ -579,14 +583,19 @@ fn compress_into_file_with_info(
     Ok(())
 }
 
-/// Compresses a buffer of bytes into byte buffer using using the LZ4 frame format, with more control on Frame.
+/// Compresses a buffer of bytes into a byte buffer using the LZ4 frame format,
+/// with more control over the frame.
+///
 /// Args:
 ///     input (`bytes`):
-///         fixed set of bytes to be compressed.
-///     info (`FrameInfo, *optional*, defaults to `None``):
-///         The metadata for de/compressing with lz4 frame format.
+///         The bytes to compress.
+///     info (`FrameInfo`, *optional*, defaults to `None`):
+///         The frame parameters (block size, block mode, checksums, etc.)
+///         used for compressing with the LZ4 frame format. Uses defaults
+///         if `None`.
+///
 /// Returns:
-///     `bytes`:
+///     (`bytes`):
 ///         The LZ4 frame-compressed representation of the input bytes.
 #[pyfunction]
 #[pyo3(signature = (input, info = None))]
@@ -608,15 +617,18 @@ fn compress_with_info<'py>(
 
     Ok(PyBytes::new(py, &output))
 }
-/// Decompresses a buffer of bytes using thex LZ4 frame format.
+
+/// Decompresses a buffer of bytes using the LZ4 frame format.
+///
 /// Args:
 ///     input (`bytes`):
-///         A byte containing LZ4-compressed data (in frame format).
-///         Typically obtained from a prior call to an `compress` or read from
-///         a compressed file `compress_into_file`.
+///         A bytes object containing LZ4-compressed data (in frame format).
+///         Typically obtained from a prior call to `compress` or read from
+///         a compressed file created by `compress_into_file`.
+///
 /// Returns:
 ///     (`bytes`):
-///         the decompressed (original) representation of the input bytes.
+///         The decompressed (original) representation of the input bytes.
 #[pyfunction]
 #[pyo3(signature = (input))]
 fn decompress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyBytes>> {
@@ -626,19 +638,20 @@ fn decompress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyByt
     Ok(PyBytes::new(py, &buffer))
 }
 
-/// Decompresses a buffer of bytes into a file using thex LZ4 frame format.
+/// Decompresses an LZ4 frame file and returns its contents as bytes.
 ///
 /// Args:
-///    filename (`str` or `os.PathLike`):
-///        The filename we are loading from.
+///     filename (`str` or `os.PathLike`):
+///         The filename we are loading from.
 ///
 /// Returns:
-///    (`bytes`):
-///        The decompressed (original) representation of the input bytes.
+///     (`bytes`):
+///         The decompressed (original) contents of the file.
+///
 /// Example:
 ///
 /// ```python
-/// from safelz4 import decompress
+/// from safelz4 import decompress_file
 ///
 /// output = decompress_file("datafile.lz4")
 /// ```
@@ -656,7 +669,7 @@ fn decompress_file(py: Python<'_>, filename: PathBuf) -> PyResult<PyBound<'_, Py
     Ok(PyBytes::new(py, &buffer))
 }
 
-/// IO File mode.
+/// I/O file mode.
 #[allow(non_camel_case_types)]
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 pub enum LZ4FileMode {
@@ -695,21 +708,22 @@ impl From<LZ4FileMode> for String {
 /// Args:
 ///     filename (`str` or `os.PathLike`):
 ///         Path to the LZ4 frame file.
+///     mode (`Literal["rb", "rb|lz4"]`, **optional**, default: None):
+///         File mode used for reading. Must be either "rb" or "rb|lz4".
 ///
 /// Raises:
 ///     (`IOError`): If the file cannot be opened or memory-mapped.
-///     (`ReadError`): If reading invalid memeory in the mmap.
-///     (`HeaderError`): If reading file header fails.
-///     (`DecompressionError`): If decompressing
-///
+///     (`ReadError`): If reading invalid memory in the mmap.
+///     (`HeaderError`): If reading the file header fails.
+///     (`DecompressionError`): If decompression fails.
 #[pyclass]
 #[pyo3(name = "FrameDecoderReader")]
 struct PyFrameDecoderReader {
-    /// name of the file.
+    /// The name of the file.
     name: PathBuf,
-    /// mode (read bytes un/compressed)
+    /// The mode in which the file is read (compressed or uncompressed bytes).
     mode: LZ4FileMode,
-    /// file header
+    /// The parsed frame header.
     frame_info: PyFrameInfo,
     offset: usize,
     current_block: usize,
@@ -744,19 +758,19 @@ impl PyFrameDecoderReader {
         })
     }
 
+    /// Returns the name of the file.
     #[getter]
-    /// return the name of the file
     pub fn name(&self) -> PyResult<PathBuf> {
         Ok(self.name.clone())
     }
 
-    /// Return mode of the reader.
+    /// Returns the mode of the reader.
     #[getter]
     pub fn mode(&self) -> PyResult<String> {
         Ok(self.mode.clone().into())
     }
 
-    /// check if the inner is closed.
+    /// Checks if the file is closed.
     #[getter]
     fn closed(&self) -> PyResult<bool> {
         match self.inner {
@@ -766,6 +780,7 @@ impl PyFrameDecoderReader {
     }
 
     /// Returns the offset after the LZ4 frame header.
+    ///
     /// Returns:
     ///     (`int`): Offset in bytes to the start of the first data block.
     #[getter]
@@ -773,15 +788,17 @@ impl PyFrameDecoderReader {
         Ok(self.offset)
     }
 
-    /// Return the amounf of blocks that has been read.
+    /// Returns the number of blocks that have been read.
+    ///
     /// Returns:
-    ///     (`int`): current block number.
+    ///     (`int`): Current block number.
     #[getter]
     pub fn current_block(&self) -> PyResult<usize> {
         Ok(self.current_block)
     }
 
     /// Returns the content size specified in the LZ4 frame header.
+    ///
     /// Returns:
     ///     (`Optional[int]`): Content size if present, or None.
     #[getter]
@@ -790,6 +807,7 @@ impl PyFrameDecoderReader {
     }
 
     /// Returns the block size used in the LZ4 frame.
+    ///
     /// Returns:
     ///     (`BlockSize`): Enum representing the block size.
     #[getter]
@@ -798,6 +816,7 @@ impl PyFrameDecoderReader {
     }
 
     /// Checks if block checksums are enabled for this frame.
+    ///
     /// Returns:
     ///     (`bool`): True if block checksums are enabled, False otherwise.
     #[getter]
@@ -806,6 +825,7 @@ impl PyFrameDecoderReader {
     }
 
     /// Returns a copy of the parsed frame header.
+    ///
     /// Returns:
     ///     (`FrameInfo`): Frame header metadata object.
     #[getter]
@@ -817,11 +837,19 @@ impl PyFrameDecoderReader {
     /// This method attempts to read a block of compressed data
     /// and decompress it into the desired size. It is typically used
     /// when working with framed compression formats such as LZ4.
+    ///
     /// Args:
-    ///     size (`int`): The number of bytes to return after decompression.
+    ///     size (`int`, **optional**, default: -1):
+    ///         The number of bytes to return after decompression.
+    ///         If -1, read all remaining data.
+    ///
     /// Returns:
-    ///     (`bytes`): A decompressed byte string of the requested size.
+    ///     (`Optional[bytes]`): A decompressed byte string of the requested size,
+    ///         or None if `size` is positive and no data remain.
+    ///
     /// Raises:
+    ///     (`ValueError`):
+    ///         Raised if the file is closed, or if `size` is less than -1.
     ///     (`ReadError`):
     ///         Raised if the input stream cannot be read or is incomplete.
     ///     (`DecompressionError`):
@@ -876,16 +904,17 @@ impl PyFrameDecoderReader {
         self.inner = None
     }
 
-    /// Context manager entry — returns self.
+    /// Context manager entry; returns self.
+    ///
     /// Returns:
     ///     (`FrameDecoderReader`): The reader instance itself.
     pub fn __enter__(slf: Py<Self>) -> Py<Self> {
         slf
     }
 
-    /// Context manager exit
+    /// Context manager exit.
     pub fn __exit__(&mut self, _exc_type: Py<PyAny>, _exc_value: Py<PyAny>, _traceback: Py<PyAny>) {
-        // INFO: by setting the inner storage to `None` we drop all the memeory
+        // INFO: By setting the inner storage to `None`, we drop all the memory
         //       the mmap has allocated.
         self.close();
     }
@@ -899,16 +928,37 @@ impl PyFrameDecoderReader {
     }
 }
 
+/// Write LZ4 frame-compressed data to a file.
+///
+/// Args:
+///     filename (`str` or `os.PathLike`):
+///         Output file path.
+///     mode (`Literal["wb", "wb|lz4"]`, **optional**):
+///         File mode used for writing. Defaults to "wb" if None.
+///     block_size (`BlockSize`):
+///         Size of individual data blocks within the frame.
+///     block_mode (`BlockMode`):
+///         Block mode (independent or linked).
+///     block_checksums (`bool`, *optional*):
+///         Whether to enable block checksums.
+///     dict_id (`int`, *optional*):
+///         Dictionary ID to store in the frame header.
+///     content_checksum (`bool`, *optional*):
+///         Whether to enable the content checksum.
+///     content_size (`int`, *optional*):
+///         Content size to store in the frame header.
+///     legacy_frame (`bool`, *optional*):
+///         Whether to use the legacy frame format.
 #[pyclass]
 #[pyo3(name = "FrameEncoderWriter")]
 struct PyFrameEncoderWriter {
-    /// name of the file.
+    /// The name of the file.
     name: PathBuf,
-    /// cached mode type.
+    /// The cached file mode.
     mode: LZ4FileMode,
-    /// writer offset counter.
+    /// The writer offset counter (total bytes written).
     offset: usize,
-    /// underlying Frame Encoder over file buffer writer.
+    /// The underlying frame encoder over a buffered file writer.
     inner: Option<FrameWriter<BufWriter<File>>>,
 }
 
@@ -964,31 +1014,31 @@ impl PyFrameEncoderWriter {
         })
     }
 
+    /// Returns the name of the file.
     #[getter]
-    /// return the name of the file
     pub fn name(&self) -> PyResult<PathBuf> {
         Ok(self.name.clone())
     }
 
-    /// Return mode of the writer.
+    /// Returns the mode of the writer.
     #[getter]
     pub fn mode(&self) -> PyResult<String> {
         Ok(self.mode.clone().into())
     }
 
-    /// current total bytes written into writer.
+    /// Returns the current total number of bytes written to the writer.
     #[getter]
     fn offset(&self) -> PyResult<usize> {
         Ok(self.offset)
     }
 
-    /// current frame info
+    /// Returns the current frame info.
     #[getter]
     fn frame_info(&mut self) -> PyResult<PyFrameInfo> {
         Ok(self.inner()?.info())
     }
 
-    /// write bytes into writer
+    /// Write bytes into the writer.
     pub fn write(&mut self, input: &[u8]) -> PyResult<usize> {
         self.inner()?
             .write_all(input)
@@ -1004,6 +1054,7 @@ impl PyFrameEncoderWriter {
             .map_err(|e| PyIOError::new_err(format!("{}", e)))
     }
 
+    /// Checks if the file is closed.
     #[getter]
     fn closed(&self) -> PyResult<bool> {
         match self.inner {
@@ -1012,6 +1063,7 @@ impl PyFrameEncoderWriter {
         }
     }
 
+    /// Closes the writer and flushes any remaining data.
     pub fn close(&mut self) -> PyResult<()> {
         if let Some(encoder) = self.inner.take() {
             encoder.finish()?.flush()?;
@@ -1019,10 +1071,12 @@ impl PyFrameEncoderWriter {
         Ok(())
     }
 
+    /// Context manager entry; returns self.
     pub fn __enter__(slf: Py<Self>) -> Py<Self> {
         slf
     }
 
+    /// Context manager exit; flushes and closes the writer.
     pub fn __exit__(
         &mut self,
         _exc_type: Py<PyAny>,
@@ -1040,13 +1094,15 @@ impl PyFrameEncoderWriter {
         format!("<_frame.FrameEncoderWriter name={:?}>", self.name,)
     }
 }
-/// Check if a file is a valid LZ4 Frame file by reading its header
+
+/// Check if a file is a valid LZ4 frame file by reading its header.
 ///
 /// Args:
-///     filename (`str`): Path to check
+///     filename (`str` or `os.PathLike`):
+///         The path of the file to check.
 ///
 /// Returns:
-///     (`bool)`: True if the file appears to be a valid LZ4 file
+///     (`bool`): True if the file appears to be a valid LZ4 file.
 #[pyfunction]
 pub fn is_framefile(filename: PathBuf) -> PyResult<bool> {
     match File::open(&filename) {
@@ -1061,7 +1117,7 @@ pub fn is_framefile(filename: PathBuf) -> PyResult<bool> {
     }
 }
 
-/// register frame module handles which handles Frame de/compression of frames.
+/// Registers the frame module, which handles LZ4 frame compression and decompression.
 ///
 /// ```ignore
 /// from ._safelz4_rs import _frame
@@ -1073,7 +1129,7 @@ pub fn is_framefile(filename: PathBuf) -> PyResult<bool> {
 pub(crate) fn register_frame_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let frame_m = PyModule::new(m.py(), "_frame")?;
 
-    // function
+    // Functions.
     frame_m.add_function(wrap_pyfunction!(compress, &frame_m)?)?;
     frame_m.add_function(wrap_pyfunction!(compress_into_file, &frame_m)?)?;
     frame_m.add_function(wrap_pyfunction!(compress_into_file_with_info, &frame_m)?)?;
@@ -1082,16 +1138,16 @@ pub(crate) fn register_frame_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     frame_m.add_function(wrap_pyfunction!(decompress, &frame_m)?)?;
     frame_m.add_function(wrap_pyfunction!(is_framefile, &frame_m)?)?;
 
-    // class objects
+    // Class objects.
     frame_m.add_class::<PyFrameInfo>()?;
     frame_m.add_class::<PyBlockMode>()?;
     frame_m.add_class::<PyBlockSize>()?;
 
-    // IO Read/Write
+    // I/O reader and writer classes.
     frame_m.add_class::<PyFrameDecoderReader>()?;
     frame_m.add_class::<PyFrameEncoderWriter>()?;
 
-    // const number for reading frame blocks
+    // Constants for reading frame blocks.
     frame_m.add("FLG_RESERVED_MASK", FLG_RESERVED_MASK)?;
     frame_m.add("FLG_VERSION_MASK", FLG_VERSION_MASK)?;
     frame_m.add("FLG_SUPPORTED_VERSION_BITS", FLG_SUPPORTED_VERSION_BITS)?;

@@ -2,7 +2,12 @@ class DictCompressor:
     """Compress independent raw LZ4 blocks using a shared dictionary."""
 
     def __init__(self, ext_dict: bytes) -> None: ...
-    def compress(self, input: bytes) -> bytes: ...
+    def compress(self, input: bytes) -> bytes:
+        """
+        Compress one block. Decode it with `decompress_with_dict` and the
+        same dictionary.
+        """
+        ...
 
 def compress(input: bytes) -> bytes:
     """
@@ -13,7 +18,7 @@ def compress(input: bytes) -> bytes:
             Fixed set of bytes to be compressed.
 
     Returns:
-        (`bytes`): compressed LZ4 block format.
+        (`bytes`): The compressed data in LZ4 block format.
     """
     ...
 
@@ -29,24 +34,24 @@ def compress_prepend_size(input: bytes) -> bytes:
 
     Returns:
         (`bytes`):
-            compressed LZ4 block format with uncompressed
+            The compressed data in LZ4 block format with the uncompressed
             size prepended.
     """
     ...
 
 def compress_into(input: bytes, output: bytearray) -> int:
     """
-    Compress all bytes of input into the output array
-    assuming size its known.
+    Compress all bytes of input into the output array,
+    assuming the size is known.
 
     Args:
         input (`bytes`):
             Fixed set of bytes to be compressed.
         output (`bytearray`):
-            Mutable buffer to hold combessed bytes.
+            Mutable buffer to hold the compressed bytes.
 
     Returns:
-        (`int`): size of the compressed bytes
+        (`int`): Size of the compressed bytes.
     """
     ...
 
@@ -58,24 +63,26 @@ def compress_with_dict(input: bytes, ext_dict: bytes) -> bytes:
         input (`bytes`):
             Fixed set of bytes to be compressed.
         ext_dict (`bytes`):
-            A dictionary of bytes used for compression input.
+            A dictionary of bytes used for compression.
 
     Returns:
-        (`bytes`): decompressed bytes.
+        (`bytes`): Compressed bytes.
     """
     ...
 
 def compress_prepend_size_with_dict(input: bytes, ext_dict: bytes) -> bytes:
     """
-    Compress input bytes using the proved dict of bytes, size is pre-appended.
+    Compress input bytes using the provided dictionary of bytes;
+    the size is prepended.
 
     Args:
         input (`bytes`):
             Fixed set of bytes to be compressed.
         ext_dict (`bytes`):
-            Dictionary used for compress.
-     Returns:
-         (`bytes`): compressed data.
+            Dictionary used for compression.
+
+    Returns:
+        (`bytes`): Compressed data.
     """
     ...
 
@@ -84,13 +91,13 @@ def decompress(input: bytes, min_size: int) -> bytes:
     Decompress the input block bytes.
 
     Args:
-        input (`bytes`)
-            Fixed set of bytes to be decompressed
+        input (`bytes`):
+            Fixed set of bytes to be decompressed.
         min_size (`int`):
-            Minimum possible size of uncompressed bytes
+            Minimum possible size of the uncompressed bytes.
 
     Returns:
-        (`bytes`): decompressed bytes.
+        (`bytes`): Decompressed bytes.
     """
     ...
 
@@ -104,10 +111,10 @@ def decompress_into(input: bytes, output: bytearray) -> int:
         input (`bytes`):
             Fixed set of bytes to be decompressed.
         output (`bytearray`):
-            Mutable buffer to hold decompressed bytes.
+            Mutable buffer to hold the decompressed bytes.
 
     Returns:
-        (`int`): number of bytes written to the output buffer.
+        (`int`): Number of bytes written to the output buffer.
     """
     ...
 
@@ -118,10 +125,10 @@ def decompress_size_prepended(input: bytes) -> bytes:
 
     Args:
         input (`bytes`):
-            Fixed set of bytes to be decompressed
+            Fixed set of bytes to be decompressed.
 
     Returns:
-        (`bytes`): decompressed data.
+        (`bytes`): Decompressed data.
     """
     ...
 
@@ -134,19 +141,19 @@ def decompress_with_dict(input: bytes, min_size: int, ext_dict: bytes) -> bytes:
         input (`bytes`):
             Fixed set of bytes to be decompressed.
         min_size (`int`):
-            Minimum possible size of uncompressed bytes.
+            Minimum possible size of the uncompressed bytes.
         ext_dict (`bytes`):
             Dictionary used for decompression.
 
     Returns:
-        (`bytes`): decompressed data.
+        (`bytes`): Decompressed data.
     """
     ...
 
 def decompress_prepend_size_with_dict(input: bytes, ext_dict: bytes) -> bytes:
     """
     Decompress input bytes using a user-provided dictionary
-    of bytes, size is already pre-appended.
+    of bytes; the size is already prepended.
 
     Args:
         input (`bytes`):
@@ -155,19 +162,21 @@ def decompress_prepend_size_with_dict(input: bytes, ext_dict: bytes) -> bytes:
             Dictionary used for decompression.
 
     Returns:
-         (`bytes`): decompressed data.
+        (`bytes`): Decompressed data.
     """
     ...
 
 def get_maximum_output_size(input_len: int) -> int:
     """
-    Obtain the maximum output size of the block
+    Obtain the maximum output size of a block.
 
     Args:
         input_len (`int`):
-            Length of the bytes we need to allocate to compress
-            into fixed buffer.
+            Length of the input bytes to be compressed into a
+            fixed-size buffer.
+
     Returns:
         (`int`):
-            maximum possible size of the output buffer needs to be."""
+            The maximum possible size the output buffer needs to be.
+    """
     ...

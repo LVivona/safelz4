@@ -26,7 +26,7 @@ fn with_size<'py>(
     })
 }
 
-/// Compress independent LZ4 blocks with the same external dictionary.
+/// Compress independent raw LZ4 blocks using a shared dictionary.
 #[pyclass(module = "safelz4.block")]
 struct DictCompressor {
     inner: Box<block::DictCompressor>,
@@ -41,21 +41,23 @@ impl DictCompressor {
         }
     }
 
-    /// Compress one block. Decode it with decompress_with_dict and the same dictionary.
+    /// Compress one block. Decode it with `decompress_with_dict` and the
+    /// same dictionary.
     fn compress<'py>(&mut self, py: Python<'py>, input: &[u8]) -> PyBound<'py, PyBytes> {
         PyBytes::new(py, &self.inner.compress(input))
     }
 }
 
-/// Obtain the maximum output size of the block
+/// Obtain the maximum output size of a block.
 ///
 /// Args:
 ///     input_len (`int`):
-///         Length of the bytes we need to allocate to compress
-///         into fixed buffer.
+///         Length of the input bytes to be compressed into a
+///         fixed-size buffer.
+///
 /// Returns:
 ///     (`int`):
-///         maximum possible size of the output buffer needs to be.
+///         The maximum possible size the output buffer needs to be.
 #[pyfunction]
 #[pyo3(signature = (input_len))]
 #[inline]
@@ -70,7 +72,7 @@ fn get_maximum_output_size(input_len: usize) -> usize {
 ///         Fixed set of bytes to be compressed.
 ///
 /// Returns:
-///     (`bytes`): compressed LZ4 block format.
+///     (`bytes`): The compressed data in LZ4 block format.
 #[pyfunction]
 #[pyo3(signature = (input))]
 fn compress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyBytes>> {
@@ -81,13 +83,14 @@ fn compress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyBytes
 /// Compress the input bytes using LZ4 and prepend the original
 /// size as a little-endian u32. This is compatible with
 /// `decompress_size_prepended`.
+///
 /// Args:
 ///     input (`bytes`):
 ///         Fixed set of bytes to be compressed.
 ///
 /// Returns:
 ///     (`bytes`):
-///         compressed LZ4 block format with uncompressed
+///         The compressed data in LZ4 block format with the uncompressed
 ///         size prepended.
 #[pyfunction]
 #[pyo3(signature = (input))]
@@ -95,20 +98,22 @@ fn compress_prepend_size<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound
     with_size(py, input, |bytes| Ok(block::compress(bytes)))
 }
 
-/// Compress all bytes of input into the output array
-/// assuming size its known.    
+/// Compress all bytes of input into the output array,
+/// assuming the size is known.
+///
 /// Args:
 ///     input (`bytes`):
 ///         Fixed set of bytes to be compressed.
-///     output (`bytesarray`):
-///          Mutable buffer to hold combessed bytes.
+///     output (`bytearray`):
+///         Mutable buffer to hold the compressed bytes.
+///
 /// Returns:
-///     (`int`): size of the compressed bytes
+///     (`int`): Size of the compressed bytes.
 #[pyfunction]
 #[pyo3(signature = (input, output))]
 fn compress_into(input: &[u8], output: PyBound<'_, PyByteArray>) -> PyResult<usize> {
-    //NOTE: for possible safer practice it might be better
-    //       to alloc mut vec, and return than using Pybound<'_, PyByteArray>.
+    // NOTE: For safer practice, it might be better to allocate a mutable
+    //       Vec and return it rather than use `PyBound<'_, PyByteArray>`.
     let buffer = unsafe { output.as_bytes_mut() };
     let size =
         block::compress_into(input, buffer).map_err(|e| LZ4BlockError::new_err(format!("{e}")))?;
@@ -125,13 +130,15 @@ fn encode_with_dict(input: &[u8], dict: &[u8]) -> PyResult<Vec<u8>> {
 }
 
 /// Compress the input bytes using a user-provided dictionary.
+///
 /// Args:
 ///     input (`bytes`):
 ///         Fixed set of bytes to be compressed.
 ///     ext_dict (`bytes`):
-///         A dictionary of bytes used for compression input.
+///         A dictionary of bytes used for compression.
+///
 /// Returns:
-///    (`bytes`): decompressed bytes.
+///     (`bytes`): Compressed bytes.
 #[pyfunction]
 #[pyo3(signature = (input, ext_dict))]
 fn compress_with_dict<'py>(
@@ -143,15 +150,17 @@ fn compress_with_dict<'py>(
     Ok(PyBytes::new(py, &output))
 }
 
-/// Compress input bytes using the proved dict of bytes, size is pre-appended.
+/// Compress input bytes using the provided dictionary of bytes;
+/// the size is prepended.
 ///
 /// Args:
 ///     input (`bytes`):
-///         fixed set of bytes to be compressed.
+///         Fixed set of bytes to be compressed.
 ///     ext_dict (`bytes`):
-///         Dictionary used for compress.
+///         Dictionary used for compression.
+///
 /// Returns:
-///     (`bytes`): compressed data.
+///     (`bytes`): Compressed data.
 #[pyfunction]
 #[pyo3(signature = (input, ext_dict))]
 fn compress_prepend_size_with_dict<'py>(
@@ -165,13 +174,15 @@ fn compress_prepend_size_with_dict<'py>(
 /// Decompress input bytes into the provided output buffer.
 /// The output buffer must be preallocated with enough space
 /// for the uncompressed data.
+///
 /// Args:
-///     buffer (`bytes`):
+///     input (`bytes`):
 ///         Fixed set of bytes to be decompressed.
 ///     output (`bytearray`):
-///         Mutable buffer to hold decompressed bytes.
+///         Mutable buffer to hold the decompressed bytes.
+///
 /// Returns:
-///     (`int`): number of bytes written to the output buffer.
+///     (`int`): Number of bytes written to the output buffer.
 #[pyfunction]
 #[pyo3(signature = (input, output))]
 fn decompress_into(input: &[u8], output: PyBound<'_, PyByteArray>) -> PyResult<usize> {
@@ -183,13 +194,15 @@ fn decompress_into(input: &[u8], output: PyBound<'_, PyByteArray>) -> PyResult<u
 }
 
 /// Decompress the input block bytes.
+///
 /// Args:
-///     input (`bytes`)
-///         Fixed set of bytes to be decompressed
+///     input (`bytes`):
+///         Fixed set of bytes to be decompressed.
 ///     min_size (`int`):
-///         Minimum possible size of uncompressed bytes
+///         Minimum possible size of the uncompressed bytes.
+///
 /// Returns:
-///     (`bytes`): decompressed bytes.
+///     (`bytes`): Decompressed bytes.
 #[pyfunction]
 #[pyo3(signature = (input, min_size))]
 fn decompress<'py>(
@@ -207,10 +220,10 @@ fn decompress<'py>(
 ///
 /// Args:
 ///     input (`bytes`):
-///         Fixed set of bytes to be decompressed
+///         Fixed set of bytes to be decompressed.
 ///
-// Returns:
-///     (`bytes`): decompressed data.
+/// Returns:
+///     (`bytes`): Decompressed data.
 #[pyfunction]
 #[pyo3(signature = (input))]
 fn decompress_size_prepended<'py>(
@@ -223,16 +236,17 @@ fn decompress_size_prepended<'py>(
 
 /// Decompress input bytes using a user-provided dictionary of
 /// bytes.
+///
 /// Args:
 ///     input (`bytes`):
 ///         Fixed set of bytes to be decompressed.
 ///     min_size (`int`):
-///         Minimum possible size of uncompressed bytes.
+///         Minimum possible size of the uncompressed bytes.
 ///     ext_dict (`bytes`):
 ///         Dictionary used for decompression.
 ///
 /// Returns:
-///     (`bytes`): decompressed data.
+///     (`bytes`): Decompressed data.
 #[pyfunction]
 #[pyo3(signature = (input, min_size, ext_dict))]
 fn decompress_with_dict<'py>(
@@ -248,7 +262,8 @@ fn decompress_with_dict<'py>(
 }
 
 /// Decompress input bytes using a user-provided dictionary
-/// of bytes, size is already pre-appended.
+/// of bytes; the size is already prepended.
+///
 /// Args:
 ///     input (`bytes`):
 ///         Fixed set of bytes to be decompressed.
@@ -256,7 +271,7 @@ fn decompress_with_dict<'py>(
 ///         Dictionary used for decompression.
 ///
 /// Returns:
-///     (`bytes`): decompressed data.
+///     (`bytes`): Decompressed data.
 #[pyfunction]
 #[pyo3(signature = (input, ext_dict))]
 fn decompress_prepend_size_with_dict<'py>(
@@ -268,28 +283,28 @@ fn decompress_prepend_size_with_dict<'py>(
     decompress_with_dict(py, block, size, ext_dict)
 }
 
-/// rust block module handles over all structure of the compression format.
+/// Registers the block module, which handles LZ4 block compression and decompression.
 ///
 /// ```ignore
 /// from ._safelz4_rs import _block
 ///
 /// plaintext = b"An iterator that knows its exact length.\n        Many Iterators don\'t know how many times they will iterate, but some do."
-/// output = _block.compresss(plaintext)
-/// output = _block.decompress(output)
+/// output = _block.compress(plaintext)
+/// output = _block.decompress(output, len(plaintext))
 /// ```
 pub(crate) fn register_block_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let block_m = PyModule::new(m.py(), "_block")?;
 
     block_m.add_class::<DictCompressor>()?;
 
-    // block compression
+    // Block compression.
     block_m.add_function(wrap_pyfunction!(compress, &block_m)?)?;
     block_m.add_function(wrap_pyfunction!(compress_into, &block_m)?)?;
     block_m.add_function(wrap_pyfunction!(compress_prepend_size, &block_m)?)?;
     block_m.add_function(wrap_pyfunction!(compress_with_dict, &block_m)?)?;
     block_m.add_function(wrap_pyfunction!(compress_prepend_size_with_dict, &block_m)?)?;
 
-    // block decompression
+    // Block decompression.
     block_m.add_function(wrap_pyfunction!(decompress, &block_m)?)?;
     block_m.add_function(wrap_pyfunction!(decompress_into, &block_m)?)?;
     block_m.add_function(wrap_pyfunction!(decompress_size_prepended, &block_m)?)?;
@@ -299,7 +314,7 @@ pub(crate) fn register_block_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
         &block_m
     )?)?;
 
-    // utility
+    // Utilities.
     block_m.add_function(wrap_pyfunction!(get_maximum_output_size, &block_m)?)?;
 
     m.add_submodule(&block_m)?;
