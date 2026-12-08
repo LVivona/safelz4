@@ -55,12 +55,12 @@ const BLOCK_INFO_SIZE: usize = 4;
 ///Attributes:
 ///    Independent: Independent block mode.
 ///    Linked: Linked block mode.
-#[pyclass(eq, eq_int, name = "BlockMode")]
+#[pyclass(from_py_object, eq, eq_int, name = "BlockMode")]
 #[derive(Default, Debug, Eq, PartialEq, Clone, Copy)]
 enum PyBlockMode {
     #[default]
-    Independent,
-    Linked,
+    Independent = 0,
+    Linked = 1,
 }
 
 impl From<PyBlockMode> for BlockMode {
@@ -89,8 +89,8 @@ impl From<BlockMode> for PyBlockMode {
 ///     Max1MB: 1MB block size.
 ///     Max4MB: 4MB block size.
 ///     Max8MB: 8MB block size.
-#[pyclass(eq, eq_int, name = "BlockSize")]
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[pyclass(from_py_object, eq, eq_int, name = "BlockSize")]
 enum PyBlockSize {
     /// Will detect optimal frame size based on the size of the first write call.
     #[default]
@@ -178,7 +178,7 @@ impl From<BlockSize> for PyBlockSize {
 ///     content_checksum: If set, includes a content checksum to verify that the full frame contents have been decoded correctly.
 ///     legacy_frame: If set, use the legacy frame format.
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
-#[pyclass(name = "FrameInfo", eq)]
+#[pyclass(from_py_object, eq, name = "FrameInfo")]
 struct PyFrameInfo {
     /// If set, includes the total uncompressed size of data in the frame.
     pub content_size: Option<u64>,
@@ -640,7 +640,7 @@ fn decompress<'py>(py: Python<'py>, input: &[u8]) -> PyResult<PyBound<'py, PyByt
 /// ```python
 /// from safelz4 import decompress
 ///
-/// output = decompress("datafile.lz4")
+/// output = decompress_file("datafile.lz4")
 /// ```
 #[pyfunction]
 #[pyo3(signature = (filename))]
