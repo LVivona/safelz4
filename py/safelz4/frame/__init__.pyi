@@ -74,7 +74,6 @@ class BlockSize(IntEnum):
     def from_buf_length(buf_len: int) -> BlockSize:
         """Try to find the optimal size based on the passed buffer length."""
         ...
-
     def get_size(self) -> int:
         """
         Return the size in bytes.
@@ -109,17 +108,14 @@ class FrameInfo:
             (`FrameInfo`): Default object.
         """
         ...
-
     @staticmethod
     def read_header_info(input: bytes) -> Self:
         """Read bytes to construct the frame header info."""
         ...
-
     @staticmethod
     def read_header_size(input: bytes) -> int:
         """Read the size of the frame header info."""
         ...
-
     @property
     def block_checksums(self) -> bool: ...
     @block_checksums.setter
@@ -376,7 +372,6 @@ class FrameDecoderReader:
             (`int`): Offset in bytes to the start of the first data block.
         """
         ...
-
     @property
     def current_block(self) -> int:
         """
@@ -386,7 +381,6 @@ class FrameDecoderReader:
             (`int`): Current block number.
         """
         ...
-
     @property
     def content_size(self) -> Optional[int]:
         """
@@ -396,7 +390,6 @@ class FrameDecoderReader:
             (`Optional[int]`): Content size if present, or None.
         """
         ...
-
     @property
     def block_size(self) -> BlockSize:
         """
@@ -406,7 +399,6 @@ class FrameDecoderReader:
             (`BlockSize`): Enum representing the block size.
         """
         ...
-
     @property
     def block_checksum(self) -> bool:
         """
@@ -416,7 +408,6 @@ class FrameDecoderReader:
             (`bool`): True if block checksums are enabled, False otherwise.
         """
         ...
-
     @property
     def frame_info(self) -> FrameInfo:
         """
@@ -426,7 +417,6 @@ class FrameDecoderReader:
             (`FrameInfo`): Frame header metadata object.
         """
         ...
-
     def read(self, size: int = -1) -> Optional[bytes]:
         """
         Reads and returns a decompressed block of the specified size.
@@ -457,11 +447,9 @@ class FrameDecoderReader:
                 indicating potential data corruption.
         """
         ...
-
     def close(self) -> None:
         """Close the file."""
         ...
-
     def __enter__(self) -> Self:
         """
         Context manager entry.
@@ -470,7 +458,6 @@ class FrameDecoderReader:
             (`FrameDecoderReader`): The reader instance itself.
         """
         ...
-
     def __exit__(
         self,
         exc_type: Optional[type[BaseException]],
@@ -481,7 +468,6 @@ class FrameDecoderReader:
         Context manager exit.
         """
         ...
-
     def __str__(self) -> str: ...
     def __repr__(self) -> str: ...
 
@@ -542,7 +528,6 @@ class FrameEncoderWriter:
             (`Literal["wb", "wb|lz4"]`): The mode used for writing to the file.
         """
         ...
-
     @property
     def offset(self) -> int:
         """
@@ -552,7 +537,6 @@ class FrameEncoderWriter:
             (`int`): The number of bytes written so far.
         """
         ...
-
     @property
     def frame_info(self) -> FrameInfo:
         """
@@ -562,7 +546,6 @@ class FrameEncoderWriter:
             (`FrameInfo`): Frame header metadata object.
         """
         ...
-
     def write(self, input: bytes) -> int:
         """
         Writes bytes into the LZ4 frame.
@@ -577,7 +560,6 @@ class FrameEncoderWriter:
             (`CompressionError`): If compression or writing fails.
         """
         ...
-
     def flush(self) -> None:
         """
         Flushes the internal buffer to disk.
@@ -586,7 +568,6 @@ class FrameEncoderWriter:
             (`IOError`): If flushing fails.
         """
         ...
-
     def close(self) -> None:
         """
         Closes the writer and flushes any remaining data.
@@ -595,7 +576,6 @@ class FrameEncoderWriter:
             (`IOError`): If flushing fails during close.
         """
         ...
-
     def __enter__(self) -> Self:
         """
         Context manager entry; returns self.
@@ -604,7 +584,6 @@ class FrameEncoderWriter:
             (`FrameEncoderWriter`): The writer instance itself.
         """
         ...
-
     def __exit__(
         self,
         exc_type: Optional[type[BaseException]],
@@ -649,19 +628,15 @@ class WrappedDecoderReader(IO[bytes]):
     def readable(self) -> bool:
         """Returns True since this is a readable stream."""
         ...
-
     def writable(self) -> bool:
         """Returns False since this is read-only."""
         ...
-
     def seekable(self) -> bool:
         """Returns True if seeking is supported."""
         ...
-
     def tell(self) -> int:
         """Returns the current position in the block stream."""
         ...
-
     def read(self, n: int = -1) -> bytes:
         """
         Read and return up to n bytes.
@@ -688,7 +663,6 @@ class WrappedDecoderReader(IO[bytes]):
                 indicating potential data corruption.
         """
         ...
-
     def readline(self, limit: int = -1) -> bytes:
         """
         Read and return one line from the stream.
@@ -712,7 +686,6 @@ class WrappedDecoderReader(IO[bytes]):
                 the data cannot be decoded properly.
         """
         ...
-
     def readlines(self, hint: int = -1) -> List[bytes]:
         """
         Read and return a list of lines from the stream.
@@ -731,11 +704,9 @@ class WrappedDecoderReader(IO[bytes]):
                 Raised if the file is closed.
         """
         ...
-
     def __enter__(self) -> Self:
         """Context manager entry."""
         ...
-
     def __exit__(
         self,
         exc_type: Optional[type[BaseException]],
@@ -744,7 +715,6 @@ class WrappedDecoderReader(IO[bytes]):
     ) -> None:
         """Context manager exit."""
         ...
-
     def __str__(self): ...
     def __repr__(self): ...
 
@@ -781,22 +751,18 @@ class WrappedEncoderWriter(IO[bytes]):
     def readable(self) -> bool:
         """Returns False since this is write-only."""
         ...
-
     def writable(self) -> bool:
         """Returns True since this is a writable stream."""
         ...
-
     def seekable(self) -> bool:
         """
         Returns False since writing streams typically
         don't support seeking.
         """
         ...
-
     def tell(self) -> int:
         """Returns the current position in the stream."""
         ...
-
     def write(self, data: bytes) -> int:
         """
         Write data to the stream.
@@ -812,7 +778,6 @@ class WrappedEncoderWriter(IO[bytes]):
             (`TypeError`): If data is not a bytes-like object.
         """
         ...
-
     def writelines(self, lines: List[bytes]) -> None:
         """
         Write a list of bytes-like objects to the stream.
@@ -824,7 +789,6 @@ class WrappedEncoderWriter(IO[bytes]):
             (`ValueError`): If the file is closed.
         """
         ...
-
     def flush(self) -> None:
         """
         Flush the internal buffer to disk.
@@ -833,7 +797,6 @@ class WrappedEncoderWriter(IO[bytes]):
             (`ValueError`): If the file is closed.
         """
         ...
-
     def close(self) -> None:
         """
         Close the stream and flush any remaining data.
@@ -842,11 +805,9 @@ class WrappedEncoderWriter(IO[bytes]):
             (`IOError`): If flushing fails during close.
         """
         ...
-
     def __enter__(self) -> Self:
         """Context manager entry."""
         ...
-
     def __exit__(
         self,
         exc_type: Optional[type[BaseException]],
@@ -855,7 +816,6 @@ class WrappedEncoderWriter(IO[bytes]):
     ) -> None:
         """Context manager exit."""
         ...
-
     def __str__(self): ...
     def __repr__(self): ...
 
