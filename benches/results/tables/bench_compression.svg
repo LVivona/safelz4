@@ -1,6 +1,6 @@
-<svg xmlns="http://w3.org" width="712.1999999999999" height="360" viewBox="0 0 712.1999999999999 360">
+<svg xmlns="http://www.w3.org/2000/svg" width="712.2" height="360" viewBox="0 0 712.2 360">
   <defs>
-    <clipPath id="rounded-corners"><rect width="712.1999999999999" height="360" rx="6"/></clipPath>
+    <clipPath id="rounded-corners"><rect width="712.2" height="360" rx="6"/></clipPath>
   </defs>
   <style>
     text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; fill: #e6edf3; }
@@ -8,75 +8,75 @@
     .summary { font-weight: 600; }
   </style>
   <g clip-path="url(#rounded-corners)">
-    <rect x="0" y="0" width="712.1999999999999" height="36" fill="#161b22"/>
+    <rect x="0" y="0" width="712.2" height="36" fill="#161b22"/>
     <text x="16" y="22.333333333333332" class="header">Benchmark</text>
     <line x1="289.4" y1="0" x2="289.4" y2="36" stroke="#30363d"/>
     <text x="305.4" y="22.333333333333332" class="header">bench_lz4_compression</text>
     <line x1="485.19999999999993" y1="0" x2="485.19999999999993" y2="36" stroke="#30363d"/>
     <text x="501.19999999999993" y="22.333333333333332" class="header">bench_safelz4_compression</text>
-    <rect x="0" y="36" width="712.1999999999999" height="36" fill="#0d1117"/>
-    <line x1="0" y1="36" x2="712.1999999999999" y2="36" stroke="#30363d"/>
+    <rect x="0" y="36" width="712.2" height="36" fill="#0d1117"/>
+    <line x1="0" y1="36" x2="712.2" y2="36" stroke="#30363d"/>
     <text x="16" y="58.333333333333336" class="">compress_compression_1k.txt</text>
     <line x1="289.4" y1="36" x2="289.4" y2="72" stroke="#30363d"/>
     <text x="305.4" y="58.333333333333336" class="">1.21 us</text>
     <line x1="485.19999999999993" y1="36" x2="485.19999999999993" y2="72" stroke="#30363d"/>
     <text x="501.19999999999993" y="58.333333333333336" class="">1.04 us: 1.16x faster</text>
-    <rect x="0" y="72" width="712.1999999999999" height="36" fill="#161b22"/>
-    <line x1="0" y1="72" x2="712.1999999999999" y2="72" stroke="#30363d"/>
+    <rect x="0" y="72" width="712.2" height="36" fill="#161b22"/>
+    <line x1="0" y1="72" x2="712.2" y2="72" stroke="#30363d"/>
     <text x="16" y="94.33333333333333" class="">compress_compression_34k.txt</text>
     <line x1="289.4" y1="72" x2="289.4" y2="108" stroke="#30363d"/>
     <text x="305.4" y="94.33333333333333" class="">50.5 us</text>
     <line x1="485.19999999999993" y1="72" x2="485.19999999999993" y2="108" stroke="#30363d"/>
     <text x="501.19999999999993" y="94.33333333333333" class="">36.4 us: 1.39x faster</text>
-    <rect x="0" y="108" width="712.1999999999999" height="36" fill="#0d1117"/>
-    <line x1="0" y1="108" x2="712.1999999999999" y2="108" stroke="#30363d"/>
+    <rect x="0" y="108" width="712.2" height="36" fill="#0d1117"/>
+    <line x1="0" y1="108" x2="712.2" y2="108" stroke="#30363d"/>
     <text x="16" y="130.33333333333334" class="">compress_compression_65k.txt</text>
     <line x1="289.4" y1="108" x2="289.4" y2="144" stroke="#30363d"/>
     <text x="305.4" y="130.33333333333334" class="">91.9 us</text>
     <line x1="485.19999999999993" y1="108" x2="485.19999999999993" y2="144" stroke="#30363d"/>
     <text x="501.19999999999993" y="130.33333333333334" class="">68.6 us: 1.34x faster</text>
-    <rect x="0" y="144" width="712.1999999999999" height="36" fill="#161b22"/>
-    <line x1="0" y1="144" x2="712.1999999999999" y2="144" stroke="#30363d"/>
+    <rect x="0" y="144" width="712.2" height="36" fill="#161b22"/>
+    <line x1="0" y1="144" x2="712.2" y2="144" stroke="#30363d"/>
     <text x="16" y="166.33333333333334" class="">compress_compression_66k_JSON.txt</text>
     <line x1="289.4" y1="144" x2="289.4" y2="180" stroke="#30363d"/>
     <text x="305.4" y="166.33333333333334" class="">37.9 us</text>
     <line x1="485.19999999999993" y1="144" x2="485.19999999999993" y2="180" stroke="#30363d"/>
     <text x="501.19999999999993" y="166.33333333333334" class="">39.4 us: 1.04x slower</text>
-    <rect x="0" y="180" width="712.1999999999999" height="36" fill="#0d1117"/>
-    <line x1="0" y1="180" x2="712.1999999999999" y2="180" stroke="#30363d"/>
+    <rect x="0" y="180" width="712.2" height="36" fill="#0d1117"/>
+    <line x1="0" y1="180" x2="712.2" y2="180" stroke="#30363d"/>
     <text x="16" y="202.33333333333334" class="">compress_dickens.txt</text>
     <line x1="289.4" y1="180" x2="289.4" y2="216" stroke="#30363d"/>
     <text x="305.4" y="202.33333333333334" class="">22.9 ms</text>
     <line x1="485.19999999999993" y1="180" x2="485.19999999999993" y2="216" stroke="#30363d"/>
     <text x="501.19999999999993" y="202.33333333333334" class="">22.0 ms: 1.04x faster</text>
-    <rect x="0" y="216" width="712.1999999999999" height="36" fill="#161b22"/>
-    <line x1="0" y1="216" x2="712.1999999999999" y2="216" stroke="#30363d"/>
+    <rect x="0" y="216" width="712.2" height="36" fill="#161b22"/>
+    <line x1="0" y1="216" x2="712.2" y2="216" stroke="#30363d"/>
     <text x="16" y="238.33333333333334" class="">compress_hdfs.json</text>
     <line x1="289.4" y1="216" x2="289.4" y2="252" stroke="#30363d"/>
     <text x="305.4" y="238.33333333333334" class="">3.97 ms</text>
     <line x1="485.19999999999993" y1="216" x2="485.19999999999993" y2="252" stroke="#30363d"/>
     <text x="501.19999999999993" y="238.33333333333334" class="">3.02 ms: 1.32x faster</text>
-    <rect x="0" y="252" width="712.1999999999999" height="36" fill="#0d1117"/>
-    <line x1="0" y1="252" x2="712.1999999999999" y2="252" stroke="#30363d"/>
+    <rect x="0" y="252" width="712.2" height="36" fill="#0d1117"/>
+    <line x1="0" y1="252" x2="712.2" y2="252" stroke="#30363d"/>
     <text x="16" y="274.3333333333333" class="">compress_reymont.pdf</text>
     <line x1="289.4" y1="252" x2="289.4" y2="288" stroke="#30363d"/>
     <text x="305.4" y="274.3333333333333" class="">16.8 ms</text>
     <line x1="485.19999999999993" y1="252" x2="485.19999999999993" y2="288" stroke="#30363d"/>
     <text x="501.19999999999993" y="274.3333333333333" class="">15.9 ms: 1.06x faster</text>
-    <rect x="0" y="288" width="712.1999999999999" height="36" fill="#161b22"/>
-    <line x1="0" y1="288" x2="712.1999999999999" y2="288" stroke="#30363d"/>
+    <rect x="0" y="288" width="712.2" height="36" fill="#161b22"/>
+    <line x1="0" y1="288" x2="712.2" y2="288" stroke="#30363d"/>
     <text x="16" y="310.3333333333333" class="">compress_xml_collection.xml</text>
     <line x1="289.4" y1="288" x2="289.4" y2="324" stroke="#30363d"/>
     <text x="305.4" y="310.3333333333333" class="">6.06 ms</text>
     <line x1="485.19999999999993" y1="288" x2="485.19999999999993" y2="324" stroke="#30363d"/>
     <text x="501.19999999999993" y="310.3333333333333" class="">5.70 ms: 1.06x faster</text>
-    <rect x="0" y="324" width="712.1999999999999" height="36" fill="#0d1117"/>
-    <line x1="0" y1="324" x2="712.1999999999999" y2="324" stroke="#30363d"/>
+    <rect x="0" y="324" width="712.2" height="36" fill="#0d1117"/>
+    <line x1="0" y1="324" x2="712.2" y2="324" stroke="#30363d"/>
     <text x="16" y="346.3333333333333" class="summary">Geometric mean</text>
     <line x1="289.4" y1="324" x2="289.4" y2="360" stroke="#30363d"/>
     <text x="305.4" y="346.3333333333333" class="summary">(ref)</text>
     <line x1="485.19999999999993" y1="324" x2="485.19999999999993" y2="360" stroke="#30363d"/>
     <text x="501.19999999999993" y="346.3333333333333" class="summary">1.16x faster</text>
   </g>
-  <rect x="0.5" y="0.5" width="711.1999999999999" height="359" rx="6" fill="none" stroke="#30363d"/>
+  <rect x="0.5" y="0.5" width="711.2" height="359" rx="6" fill="none" stroke="#30363d"/>
 </svg>

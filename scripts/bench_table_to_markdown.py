@@ -53,24 +53,24 @@ def render_svg_table(md_lines: list[str], theme: dict[str, str] = GITHUB_DARK) -
         max(len(row[i]) for row in rows) * char_width + pad_x * 2
         for i in range(len(rows[0]))
     ]
-    total_width = sum(col_widths)
-    total_height = len(rows) * row_height
+    total_width = round(sum(col_widths), 2)
+    total_height = round(len(rows) * row_height, 2)
 
     svg = [
-        f'<svg xmlns="http://w3.org" width="{total_width}" height="{total_height}" viewBox="0 0 {total_width} {total_height}">',
-        "  <defs>",
-        f'    <clipPath id="rounded-corners"><rect width="{total_width}" height="{total_height}" rx="6"/></clipPath>',
-        "  </defs>",
-        "  <style>",
-        f"    text {{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: {font_size}px; fill: {theme['text_primary']}; }}",
-        f"    .header {{ font-weight: 600; fill: {theme['text_header']}; }}",
-        "    .summary { font-weight: 600; }",
-        "  </style>",
-        '  <g clip-path="url(#rounded-corners)">',
+    f'<svg xmlns="http://www.w3.org/2000/svg" width="{total_width}" height="{total_height}" viewBox="0 0 {total_width} {total_height}">',
+    "  <defs>",
+    f'    <clipPath id="rounded-corners"><rect width="{total_width}" height="{total_height}" rx="6"/></clipPath>',
+    "  </defs>",
+    "  <style>",
+    f"    text {{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: {font_size}px; fill: {theme['text_primary']}; }}",
+    f"    .header {{ font-weight: 600; fill: {theme['text_header']}; }}",
+    "    .summary { font-weight: 600; }",
+    "  </style>",
+    '  <g clip-path="url(#rounded-corners)">',
     ]
 
     for r_idx, row in enumerate(rows):
-        y = r_idx * row_height
+        y = round(r_idx * row_height, 2)
         bg = theme["bg_subtle"] if r_idx % 2 == 0 else theme["bg_primary"]
         row_class = "header" if r_idx == 0 else ("summary" if r_idx == len(rows) - 1 else "")
 
