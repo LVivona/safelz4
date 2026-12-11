@@ -5,10 +5,10 @@ PYTHON ?= python
 PIP ?= pip
 PYTEST ?= pytest
 BLACK ?= black
-BLACK_OPTS ?= --line-length 80 --target-version py38
+BLACK_OPTS ?= --line-length 80 --target-version py39
 
 # Source directories
-SRC_DIRS ?= py/safelz4 tests
+SRC_DIRS ?= py/safelz4
 
 help:
 	@echo "Available make targets:"
@@ -27,7 +27,7 @@ clean:
 	find . -type f -name "*.pyc" -delete
 
 test:
-	maturin develop
+	make develop
 	$(PYTEST) -sv tests/
 
 flake:
