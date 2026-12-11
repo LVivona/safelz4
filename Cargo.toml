@@ -1,6 +1,6 @@
 [package]
 name = "safelz4_py"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
 description = """
 High-performance Rust bindings to the LZ4 compression algorithm. Ideal for fast, lightweight data compression in systems programming, file formats, or network protocols.
@@ -13,10 +13,10 @@ name = "safelz4_rs"
 crate-type = ["cdylib"]
 
 [dependencies]
-pyo3 = { version = "0.27", features = ['abi3', 'abi3-py38'] }
-twox-hash = { version = "1.6.3", default-features = false }
-memmap2 = "0.9"
-lz4_flex = { version = "=0.12", default-features = false, features = ["frame"]}
+pyo3 = { version = "0.30", features = ['abi3', 'abi3t', 'abi3-py39'] }
+twox-hash = { version = "2.1", default-features = false, features = ["xxhash32"] }
+memmap2 = "^0.9.12"
+lz4rip = { version = "^0.12.20", default-features = false, features = ["frame"] }
 
 [profile.release]
 strip = true

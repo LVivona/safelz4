@@ -161,3 +161,11 @@ def test_missing_required_flags():
     )
     assert "error" in result.stderr.lower()
     assert result.returncode != 0
+
+
+def test_legacy_cli_writes_legacy_magic():
+    encoded = subprocess.check_output(
+        ["slz4", "-cf", "--legacy-frame"], input=TEST_TEXT
+    )
+    assert encoded[:4] == bytes.fromhex("02214c18")
+    assert subprocess.check_output(["slz4", "-df"], input=encoded) == TEST_TEXT
