@@ -13,12 +13,12 @@ def TestDecompCorruptBlock(data: bytes):
             return
 
         try:
-            safelz4._block.decompress_size_prepended(data)
+            safelz4.block.decompress_size_prepended(data)
         except safelz4.LZ4Exception:
             pass
 
         try:
-            safelz4._block.decompress_with_dict(data, data)
+            safelz4.block.decompress_with_dict(data, size, data)
         except safelz4.LZ4Exception:
             pass
 
