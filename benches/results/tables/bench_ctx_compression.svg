@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="883.8" height="360" viewBox="0 0 883.8 360">
+  <defs>
+    <clipPath id="rounded-corners"><rect width="883.8" height="360" rx="6"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; fill: #e6edf3; }
+    .header { font-weight: 600; fill: #f0f6fc; }
+    .summary { font-weight: 600; }
+  </style>
+  <g clip-path="url(#rounded-corners)">
+    <rect x="0" y="0" width="883.8" height="36" fill="#161b22"/>
+    <text x="16" y="22.333333333333332" class="header">Benchmark</text>
+    <line x1="398.59999999999997" y1="0" x2="398.59999999999997" y2="36" stroke="#30363d"/>
+    <text x="414.59999999999997" y="22.333333333333332" class="header">bench_ctx_lz4_compression</text>
+    <line x1="625.5999999999999" y1="0" x2="625.5999999999999" y2="36" stroke="#30363d"/>
+    <text x="641.5999999999999" y="22.333333333333332" class="header">bench_ctx_safelz4_compression</text>
+    <rect x="0" y="36" width="883.8" height="36" fill="#0d1117"/>
+    <line x1="0" y1="36" x2="883.8" y2="36" stroke="#30363d"/>
+    <text x="16" y="58.333333333333336" class="">ctx_compression_writer_compression_1k.txt</text>
+    <line x1="398.59999999999997" y1="36" x2="398.59999999999997" y2="72" stroke="#30363d"/>
+    <text x="414.59999999999997" y="58.333333333333336" class="">36.7 us</text>
+    <line x1="625.5999999999999" y1="36" x2="625.5999999999999" y2="72" stroke="#30363d"/>
+    <text x="641.5999999999999" y="58.333333333333336" class="">26.2 us: 1.40x faster</text>
+    <rect x="0" y="72" width="883.8" height="36" fill="#161b22"/>
+    <line x1="0" y1="72" x2="883.8" y2="72" stroke="#30363d"/>
+    <text x="16" y="94.33333333333333" class="">ctx_compression_writer_compression_34k.txt</text>
+    <line x1="398.59999999999997" y1="72" x2="398.59999999999997" y2="108" stroke="#30363d"/>
+    <text x="414.59999999999997" y="94.33333333333333" class="">37.5 us</text>
+    <line x1="625.5999999999999" y1="72" x2="625.5999999999999" y2="108" stroke="#30363d"/>
+    <text x="641.5999999999999" y="94.33333333333333" class="">26.5 us: 1.41x faster</text>
+    <rect x="0" y="108" width="883.8" height="36" fill="#0d1117"/>
+    <line x1="0" y1="108" x2="883.8" y2="108" stroke="#30363d"/>
+    <text x="16" y="130.33333333333334" class="">ctx_compression_writer_compression_65k.txt</text>
+    <line x1="398.59999999999997" y1="108" x2="398.59999999999997" y2="144" stroke="#30363d"/>
+    <text x="414.59999999999997" y="130.33333333333334" class="">36.5 us</text>
+    <line x1="625.5999999999999" y1="108" x2="625.5999999999999" y2="144" stroke="#30363d"/>
+    <text x="641.5999999999999" y="130.33333333333334" class="">28.0 us: 1.30x faster</text>
+    <rect x="0" y="144" width="883.8" height="36" fill="#161b22"/>
+    <line x1="0" y1="144" x2="883.8" y2="144" stroke="#30363d"/>
+    <text x="16" y="166.33333333333334" class="">ctx_compression_writer_compression_66k_JSON.txt</text>
+    <line x1="398.59999999999997" y1="144" x2="398.59999999999997" y2="180" stroke="#30363d"/>
+    <text x="414.59999999999997" y="166.33333333333334" class="">36.8 us</text>
+    <line x1="625.5999999999999" y1="144" x2="625.5999999999999" y2="180" stroke="#30363d"/>
+    <text x="641.5999999999999" y="166.33333333333334" class="">28.6 us: 1.29x faster</text>
+    <rect x="0" y="180" width="883.8" height="36" fill="#0d1117"/>
+    <line x1="0" y1="180" x2="883.8" y2="180" stroke="#30363d"/>
+    <text x="16" y="202.33333333333334" class="">ctx_compression_writer_dickens.txt</text>
+    <line x1="398.59999999999997" y1="180" x2="398.59999999999997" y2="216" stroke="#30363d"/>
+    <text x="414.59999999999997" y="202.33333333333334" class="">37.8 us</text>
+    <line x1="625.5999999999999" y1="180" x2="625.5999999999999" y2="216" stroke="#30363d"/>
+    <text x="641.5999999999999" y="202.33333333333334" class="">26.8 us: 1.41x faster</text>
+    <rect x="0" y="216" width="883.8" height="36" fill="#161b22"/>
+    <line x1="0" y1="216" x2="883.8" y2="216" stroke="#30363d"/>
+    <text x="16" y="238.33333333333334" class="">ctx_compression_writer_hdfs.json</text>
+    <line x1="398.59999999999997" y1="216" x2="398.59999999999997" y2="252" stroke="#30363d"/>
+    <text x="414.59999999999997" y="238.33333333333334" class="">37.3 us</text>
+    <line x1="625.5999999999999" y1="216" x2="625.5999999999999" y2="252" stroke="#30363d"/>
+    <text x="641.5999999999999" y="238.33333333333334" class="">26.7 us: 1.40x faster</text>
+    <rect x="0" y="252" width="883.8" height="36" fill="#0d1117"/>
+    <line x1="0" y1="252" x2="883.8" y2="252" stroke="#30363d"/>
+    <text x="16" y="274.3333333333333" class="">ctx_compression_writer_reymont.pdf</text>
+    <line x1="398.59999999999997" y1="252" x2="398.59999999999997" y2="288" stroke="#30363d"/>
+    <text x="414.59999999999997" y="274.3333333333333" class="">37.7 us</text>
+    <line x1="625.5999999999999" y1="252" x2="625.5999999999999" y2="288" stroke="#30363d"/>
+    <text x="641.5999999999999" y="274.3333333333333" class="">26.3 us: 1.44x faster</text>
+    <rect x="0" y="288" width="883.8" height="36" fill="#161b22"/>
+    <line x1="0" y1="288" x2="883.8" y2="288" stroke="#30363d"/>
+    <text x="16" y="310.3333333333333" class="">ctx_compression_writer_xml_collection.xml</text>
+    <line x1="398.59999999999997" y1="288" x2="398.59999999999997" y2="324" stroke="#30363d"/>
+    <text x="414.59999999999997" y="310.3333333333333" class="">39.3 us</text>
+    <line x1="625.5999999999999" y1="288" x2="625.5999999999999" y2="324" stroke="#30363d"/>
+    <text x="641.5999999999999" y="310.3333333333333" class="">26.3 us: 1.50x faster</text>
+    <rect x="0" y="324" width="883.8" height="36" fill="#0d1117"/>
+    <line x1="0" y1="324" x2="883.8" y2="324" stroke="#30363d"/>
+    <text x="16" y="346.3333333333333" class="summary">Geometric mean</text>
+    <line x1="398.59999999999997" y1="324" x2="398.59999999999997" y2="360" stroke="#30363d"/>
+    <text x="414.59999999999997" y="346.3333333333333" class="summary">(ref)</text>
+    <line x1="625.5999999999999" y1="324" x2="625.5999999999999" y2="360" stroke="#30363d"/>
+    <text x="641.5999999999999" y="346.3333333333333" class="summary">1.39x faster</text>
+  </g>
+  <rect x="0.5" y="0.5" width="882.8" height="359" rx="6" fill="none" stroke="#30363d"/>
+</svg>

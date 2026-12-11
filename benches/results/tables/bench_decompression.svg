@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="759.0" height="360" viewBox="0 0 759.0 360">
+  <defs>
+    <clipPath id="rounded-corners"><rect width="759.0" height="360" rx="6"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; fill: #e6edf3; }
+    .header { font-weight: 600; fill: #f0f6fc; }
+    .summary { font-weight: 600; }
+  </style>
+  <g clip-path="url(#rounded-corners)">
+    <rect x="0" y="0" width="759.0" height="36" fill="#161b22"/>
+    <text x="16" y="22.333333333333332" class="header">Benchmark</text>
+    <line x1="305.0" y1="0" x2="305.0" y2="36" stroke="#30363d"/>
+    <text x="321.0" y="22.333333333333332" class="header">bench_lz4_decompression</text>
+    <line x1="516.4" y1="0" x2="516.4" y2="36" stroke="#30363d"/>
+    <text x="532.4" y="22.333333333333332" class="header">bench_safelz4_decompression</text>
+    <rect x="0" y="36" width="759.0" height="36" fill="#0d1117"/>
+    <line x1="0" y1="36" x2="759.0" y2="36" stroke="#30363d"/>
+    <text x="16" y="58.333333333333336" class="">decompress_compression_1k.txt</text>
+    <line x1="305.0" y1="36" x2="305.0" y2="72" stroke="#30363d"/>
+    <text x="321.0" y="58.333333333333336" class="">649 ns</text>
+    <line x1="516.4" y1="36" x2="516.4" y2="72" stroke="#30363d"/>
+    <text x="532.4" y="58.333333333333336" class="">390 ns: 1.66x faster</text>
+    <rect x="0" y="72" width="759.0" height="36" fill="#161b22"/>
+    <line x1="0" y1="72" x2="759.0" y2="72" stroke="#30363d"/>
+    <text x="16" y="94.33333333333333" class="">decompress_compression_34k.txt</text>
+    <line x1="305.0" y1="72" x2="305.0" y2="108" stroke="#30363d"/>
+    <text x="321.0" y="94.33333333333333" class="">14.3 us</text>
+    <line x1="516.4" y1="72" x2="516.4" y2="108" stroke="#30363d"/>
+    <text x="532.4" y="94.33333333333333" class="">10.7 us: 1.33x faster</text>
+    <rect x="0" y="108" width="759.0" height="36" fill="#0d1117"/>
+    <line x1="0" y1="108" x2="759.0" y2="108" stroke="#30363d"/>
+    <text x="16" y="130.33333333333334" class="">decompress_compression_65k.txt</text>
+    <line x1="305.0" y1="108" x2="305.0" y2="144" stroke="#30363d"/>
+    <text x="321.0" y="130.33333333333334" class="">26.7 us</text>
+    <line x1="516.4" y1="108" x2="516.4" y2="144" stroke="#30363d"/>
+    <text x="532.4" y="130.33333333333334" class="">19.9 us: 1.34x faster</text>
+    <rect x="0" y="144" width="759.0" height="36" fill="#161b22"/>
+    <line x1="0" y1="144" x2="759.0" y2="144" stroke="#30363d"/>
+    <text x="16" y="166.33333333333334" class="">decompress_compression_66k_JSON.txt</text>
+    <line x1="305.0" y1="144" x2="305.0" y2="180" stroke="#30363d"/>
+    <text x="321.0" y="166.33333333333334" class="">10.7 us</text>
+    <line x1="516.4" y1="144" x2="516.4" y2="180" stroke="#30363d"/>
+    <text x="532.4" y="166.33333333333334" class="">11.3 us: 1.06x slower</text>
+    <rect x="0" y="180" width="759.0" height="36" fill="#0d1117"/>
+    <line x1="0" y1="180" x2="759.0" y2="180" stroke="#30363d"/>
+    <text x="16" y="202.33333333333334" class="">decompress_dickens.txt</text>
+    <line x1="305.0" y1="180" x2="305.0" y2="216" stroke="#30363d"/>
+    <text x="321.0" y="202.33333333333334" class="">3.12 ms</text>
+    <line x1="516.4" y1="180" x2="516.4" y2="216" stroke="#30363d"/>
+    <text x="532.4" y="202.33333333333334" class="">4.79 ms: 1.53x slower</text>
+    <rect x="0" y="216" width="759.0" height="36" fill="#161b22"/>
+    <line x1="0" y1="216" x2="759.0" y2="216" stroke="#30363d"/>
+    <text x="16" y="238.33333333333334" class="">decompress_hdfs.json</text>
+    <line x1="305.0" y1="216" x2="305.0" y2="252" stroke="#30363d"/>
+    <text x="321.0" y="238.33333333333334" class="">917 us</text>
+    <line x1="516.4" y1="216" x2="516.4" y2="252" stroke="#30363d"/>
+    <text x="532.4" y="238.33333333333334" class="">1.63 ms: 1.77x slower</text>
+    <rect x="0" y="252" width="759.0" height="36" fill="#0d1117"/>
+    <line x1="0" y1="252" x2="759.0" y2="252" stroke="#30363d"/>
+    <text x="16" y="274.3333333333333" class="">decompress_reymont.pdf</text>
+    <line x1="305.0" y1="252" x2="305.0" y2="288" stroke="#30363d"/>
+    <text x="321.0" y="274.3333333333333" class="">2.33 ms</text>
+    <line x1="516.4" y1="252" x2="516.4" y2="288" stroke="#30363d"/>
+    <text x="532.4" y="274.3333333333333" class="">3.28 ms: 1.41x slower</text>
+    <rect x="0" y="288" width="759.0" height="36" fill="#161b22"/>
+    <line x1="0" y1="288" x2="759.0" y2="288" stroke="#30363d"/>
+    <text x="16" y="310.3333333333333" class="">decompress_xml_collection.xml</text>
+    <line x1="305.0" y1="288" x2="305.0" y2="324" stroke="#30363d"/>
+    <text x="321.0" y="310.3333333333333" class="">1.28 ms</text>
+    <line x1="516.4" y1="288" x2="516.4" y2="324" stroke="#30363d"/>
+    <text x="532.4" y="310.3333333333333" class="">1.95 ms: 1.53x slower</text>
+    <rect x="0" y="324" width="759.0" height="36" fill="#0d1117"/>
+    <line x1="0" y1="324" x2="759.0" y2="324" stroke="#30363d"/>
+    <text x="16" y="346.3333333333333" class="summary">Geometric mean</text>
+    <line x1="305.0" y1="324" x2="305.0" y2="360" stroke="#30363d"/>
+    <text x="321.0" y="346.3333333333333" class="summary">(ref)</text>
+    <line x1="516.4" y1="324" x2="516.4" y2="360" stroke="#30363d"/>
+    <text x="532.4" y="346.3333333333333" class="summary">1.10x slower</text>
+  </g>
+  <rect x="0.5" y="0.5" width="758.0" height="359" rx="6" fill="none" stroke="#30363d"/>
+</svg>

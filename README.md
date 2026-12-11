@@ -97,6 +97,7 @@ assert decompress_with_dict(compressed, len(record), dictionary) == record
   <picture>
     <img alt="safelz4 frame" src="https://raw.githubusercontent.com/LVivona/safelz4/refs/heads/main/.github/assets/frame.png" style="max-width: 95%;">
   </picture>
+
 </p>
 
 
@@ -134,56 +135,45 @@ Benchmark results are available in the `benches` folder. We evaluated performanc
 
 ### Streamed access ``(chunk 1024 bytes)``
 
-| `open` Write Benchmark                          | lz4       | safelz4               |
-|-------------------------------------------------|-----------|-----------------------|
-| ctx_compression_writer_compression_1k.txt       | 36.7 us   | 26.2 us: 1.40x faster |
-| ctx_compression_writer_compression_34k.txt      | 37.5 us   | 26.5 us: 1.41x faster |
-| ctx_compression_writer_compression_65k.txt      | 36.5 us   | 28.0 us: 1.30x faster |
-| ctx_compression_writer_compression_66k_JSON.txt | 36.8 us   | 28.6 us: 1.29x faster |
-| ctx_compression_writer_dickens.txt              | 37.8 us   | 26.8 us: 1.41x faster |
-| ctx_compression_writer_hdfs.json                | 37.3 us   | 26.7 us: 1.40x faster |
-| ctx_compression_writer_reymont.pdf              | 37.7 us   | 26.3 us: 1.44x faster |
-| ctx_compression_writer_xml_collection.xml       | 39.3 us   | 26.3 us: 1.50x faster |
-| **Geometric mean**                              | **(ref)** | **1.39x faster**      |
+<p align="center">
+    <picture>
+      <img alt="safelz4 context compress benchmark" src="https://raw.githubusercontent.com/LVivona/safelz4/refs/heads/main/benches/results/tables/bench_ctx_compression.svg" style="max-width: 95%;">
+    </picture>
+  <div >
+    <p align="center" style="font-size: 15px;"><b>Table 1</b>: Shows a benchmark of using the writer API from safelz4 and lz4.</p>
+  <div>
+</p>
 
-| `open` Read Benchmark                             | lz4       | safelz4               |
-|---------------------------------------------------|-----------|-----------------------|
-| ctx_decompression_writer_compression_1k.txt       | 28.9 us   | 20.3 us: 1.42x faster |
-| ctx_decompression_writer_compression_34k.txt      | 68.6 us   | 42.9 us: 1.60x faster |
-| ctx_decompression_writer_compression_65k.txt      | 100 us    | 63.3 us: 1.59x faster |
-| ctx_decompression_writer_compression_66k_JSON.txt | 90.1 us   | 53.2 us: 1.69x faster |
-| ctx_decompression_writer_dickens.txt              | 12.2 ms   | 6.26 ms: 1.95x faster |
-| ctx_decompression_writer_hdfs.json                | 6.22 ms   | 2.95 ms: 2.11x faster |
-| ctx_decompression_writer_reymont.pdf              | 8.02 ms   | 4.39 ms: 1.83x faster |
-| ctx_decompression_writer_xml_collection.xml       | 5.51 ms   | 2.80 ms: 1.97x faster |
-| **Geometric mean**                                | **(ref)** | **1.76x faster**      |
+<p align="center">
+  <picture>
+    <img alt="safelz4 context compress benchmark" src="https://raw.githubusercontent.com/LVivona/safelz4/refs/heads/main/benches/results/tables/bench_ctx_decompression.svg" style="max-width: 95%;">
+  </picture>
+
+  <div >
+    <p align="center" style="font-size: 15px;"><b>Table 2</b>: Shows a benchmark of using the reader API from safelz4 and lz4 </p>
+  <div>
+</p>
 
 
 ### Full byte availability Run(s)
 
-| `frame.compress` Benchmark        | lz4       | safelz4               |
-|-----------------------------------|-----------|-----------------------|
-| compress_compression_1k.txt       | 1.21 us   | 1.04 us: 1.16x faster |
-| compress_compression_34k.txt      | 50.5 us   | 36.4 us: 1.39x faster |
-| compress_compression_65k.txt      | 91.9 us   | 68.6 us: 1.34x faster |
-| compress_compression_66k_JSON.txt | 37.9 us   | 39.4 us: 1.04x slower |
-| compress_dickens.txt              | 22.9 ms   | 22.0 ms: 1.04x faster |
-| compress_hdfs.json                | 3.97 ms   | 3.02 ms: 1.32x faster |
-| compress_reymont.pdf              | 16.8 ms   | 15.9 ms: 1.06x faster |
-| compress_xml_collection.xml       | 6.06 ms   | 5.70 ms: 1.06x faster |
-| **Geometric mean**                | **(ref)** | **1.16x faster**      |
+<p align="center">
+  <picture>
+    <img alt="safelz4 context compress benchmark" src="https://raw.githubusercontent.com/LVivona/safelz4/refs/heads/main/benches/results/tables/bench_compression.svg" style="max-width: 95%;">
+  </picture>
+  <div >
+    <p align="center" style="font-size: 15px;"><b>Table 3</b>: Shows a benchmark of using the base compress API from safelz4 and lz4 </p>
+  <div>
+</p>
 
-| `frame.decompress` Benchmark        | lz4       | safelz4               |
-|-------------------------------------|-----------|-----------------------|
-| decompress_compression_1k.txt       | 649 ns    | 390 ns: 1.66x faster  |
-| decompress_compression_34k.txt      | 14.3 us   | 10.7 us: 1.33x faster |
-| decompress_compression_65k.txt      | 26.7 us   | 19.9 us: 1.34x faster |
-| decompress_compression_66k_JSON.txt | 10.7 us   | 11.3 us: 1.06x slower |
-| decompress_dickens.txt              | 3.12 ms   | 4.79 ms: 1.53x slower |
-| decompress_hdfs.json                | 917 us    | 1.63 ms: 1.77x slower |
-| decompress_reymont.pdf              | 2.33 ms   | 3.28 ms: 1.41x slower |
-| decompress_xml_collection.xml       | 1.28 ms   | 1.95 ms: 1.53x slower |
-| **Geometric mean**                  | **(ref)** | **1.10x slower**      |
+<p align="center">
+  <picture>
+    <img alt="safelz4 context compress benchmark" src="https://raw.githubusercontent.com/LVivona/safelz4/refs/heads/main/benches/results/tables/bench_decompression.svg" style="max-width: 95%;">
+  </picture>
+  
+  <p align="center" style="font-size: 15px;"><b>Table 4</b>: Shows a benchmark of using the base decompress API from safelz4 and lz4 </p>
+</p>
+
 
 
 **NOTE**: All benchmarks were performed using python package `pypref`, on a system equipped with an Apple M4 Max processor and 36GB of unified memory.
