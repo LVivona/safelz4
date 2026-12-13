@@ -1,5 +1,11 @@
 # Block format
 
+<p align="center">
+  <picture>
+    <img alt="safelz4 block" src="https://raw.githubusercontent.com/LVivona/safelz4/refs/heads/main/.github/assets/block.png" style="max-width: 95%;">
+  </picture>
+</p>
+
 The block format compresses a single buffer. There is no header and no
 framing: the compressed bytes alone do not record how large the original data
 was, so you must either store that size yourself, let `safelz4` prepend it, or

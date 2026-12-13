@@ -1,5 +1,11 @@
 # Frame format
 
+<p align="center">
+  <picture>
+    <img alt="safelz4 frame" src="https://raw.githubusercontent.com/LVivona/safelz4/refs/heads/main/.github/assets/frame.png" style="max-width: 95%;">
+  </picture>
+</p>
+
 A frame is a container: a header, a sequence of compressed blocks, and
 optional checksums. The header records how the data was compressed, so a frame
 is self-describing and can be streamed. It is the right choice for files and
