@@ -299,7 +299,7 @@ def is_framefile(name: Union[os.PathLike, str]) -> bool:
             The name of the file to check.
 
     Returns:
-        (`bool`): True if the file appears to be a valid LZ4 file.
+        (`bool`): True if the file appears to be a valid LZ4 file with a valid frame header.
     """
     ...
 
@@ -313,7 +313,7 @@ def is_framefile(name: bytes) -> bool:
             Arbitrary fixed set of bytes.
 
     Returns:
-        (`bool`): True if the bytes appear to be a valid LZ4 frame.
+        (`bool`): True if the bytes appear to be a valid LZ4 with a valid frame header.
     """
     ...
 
@@ -327,7 +327,7 @@ def is_framefile(name: io.BufferedReader) -> bool:
             I/O reader from which bytes can be read.
 
     Returns:
-        (`bool`): True if the stream appears to be a valid LZ4 file.
+        (`bool`): True if the stream appears to be a valid LZ4 file with a valid frame header.
     """
     ...
 

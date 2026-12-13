@@ -60,4 +60,4 @@ features = ["pyo3/extension-module"]
 
 [tool.black]
 line-length = 80
-target-version = ['py38']
+target-version = ['py39']
