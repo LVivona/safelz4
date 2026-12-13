@@ -78,19 +78,23 @@ def is_framefile(
         (`bool`): True if it's a valid LZ4 frame, False otherwise.
     """
     try:
+        # Case handle as bytes.
         if isinstance(name, bytes):
-            return _frame.FrameInfo.read_header_info(name)
-
+            return isinstance(
+                _frame.FrameInfo.read_header_info(name), _frame.FrameInfo
+            )
+        # Case handle reader.
         elif hasattr(name, "read"):
             pos = name.tell()
             name.seek(0)
             chunk = name.read(_frame.MAX_FRAME_INFO_SIZE)
             name.seek(pos)
-            return _frame.FrameInfo.read_header_info(chunk)
-
-        else:  # treat as path
+            return isinstance(
+                _frame.FrameInfo.read_header_info(chunk), _frame.FrameInfo
+            )
+        # Case handle file path.
+        else:
             return _frame.is_framefile(name)
-
     except LZ4Exception:
         return False
 

@@ -10,6 +10,7 @@ from safelz4 import (
     decompress,
     compress_into_file,
     decompress_file,
+    is_framefile
 )
 from safelz4.frame import compress_with_info
 from typing import IO
@@ -475,3 +476,45 @@ def test_footerless_frame_must_satisfy_declared_content_size(tmp_path):
         assert reader.read(65536) == data[:65536]
         with pytest.raises(safelz4.error.DecompressionError):
             reader.read()
+
+
+def test_if_frame_file_path(tmp_path):
+    data = b"12345678" * 20000
+    info = FrameInfo(
+        BlockSize.Max64KB, BlockMode.Independent, content_size=len(data)
+    )
+    encoded = compress_with_info(data, info)
+
+    path = tmp_path / "testfile.lz4"
+    path.write_bytes(encoded)
+    assert is_framefile(path)
+
+def test_if_frame_file_bytes():
+    data = b"12345678" * 20000
+    info = FrameInfo(
+        BlockSize.Max64KB, BlockMode.Independent, content_size=len(data)
+    )
+    encoded = compress_with_info(data, info)
+    assert is_framefile(encoded[:20])
+    assert not is_framefile(encoded[-3:])
+
+
+def test_if_frame_file_buffer(tmp_path):
+    data = b"12345678" * 20000
+    info = FrameInfo(
+        BlockSize.Max64KB, BlockMode.Independent, content_size=len(data)
+    )
+    encoded = compress_with_info(data, info)
+
+    path = tmp_path / "testfile.lz4"
+    path.write_bytes(encoded)
+
+    with open(path, "rb") as f:
+        _ = f.read(30)
+        pos = f.tell()
+        is_file = is_framefile(f)
+        assert is_file, "The reader should return a buffer even if the file has been read."
+        assert pos == 30, "Position should match the moved location."
+
+        
+
