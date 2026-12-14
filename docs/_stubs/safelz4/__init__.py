@@ -5,4 +5,4 @@ from safelz4.frame import (
     decompress_file, compress_into_file, is_framefile, open,
 )
 from safelz4.error import LZ4Exception
-__version__ = '0.3.0'
+__version__ = '0.3.1'
