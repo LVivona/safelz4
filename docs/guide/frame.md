@@ -118,13 +118,6 @@ if safelz4.is_framefile("datafile.lz4"):
     data = safelz4.decompress_file("datafile.lz4")
 ```
 
-```{warning}
-When passed a `bytes` buffer, ``is_framefile`` currently returns the parsed
-{class}`~safelz4.frame.FrameInfo` for a valid header rather than the literal
-``True``. The result is still truthy, so ``if is_framefile(buf):`` works, but
-avoid ``is True`` comparisons.
-```
-
 ## Errors
 
 | Exception | Typical cause |
