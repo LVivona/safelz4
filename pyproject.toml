@@ -50,6 +50,13 @@ fuzzing = [
     "safelz4[testing]",
     "atheris>=2.3.0"
 ]
+docs=[
+    "sphinx>=7.2",
+    "furo",
+    "myst-parser>=2.0",
+    "sphinx-copybutton",
+    "typing_extensions",
+]
 
 
 [tool.maturin]
